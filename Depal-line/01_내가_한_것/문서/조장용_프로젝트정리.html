@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AA 건전지 디팔레타이저</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* 레이아웃: 한 줄 문서형 브리핑. 위에 목차, 섹션마다 그림 또는 표 하나 */
+:root{
+  --bg:#f4f6f9; --surface:#ffffff; --ink:#15202c; --muted:#596677; --rule:#dce1e8;
+  --accent:#1b5fd1; --accent-soft:#e7effc;
+  --ok:#1f8a4c; --warn:#a86a12; --bad:#c0392b;
+  --load:#c62828; --belt:#3a4350; --pla:#e8e4da; --plaInk:#4d473b;
+  --f-body:"IBM Plex Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11151b; --surface:#19202a; --ink:#e6eaf0; --muted:#9ba6b5; --rule:#2c3541;
+  --accent:#74a6ff; --accent-soft:#1a2942; --ok:#52c483; --warn:#e2a64a; --bad:#f06e61;
+  --load:#ff6b6b; --belt:#57606d; --pla:#d9d4c7; --plaInk:#3d382d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11151b; --surface:#19202a; --ink:#e6eaf0; --muted:#9ba6b5; --rule:#2c3541;
+  --accent:#74a6ff; --accent-soft:#1a2942; --ok:#52c483; --warn:#e2a64a; --bad:#f06e61;
+  --load:#ff6b6b; --belt:#57606d; --pla:#d9d4c7; --plaInk:#3d382d; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.7 var(--f-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:960px;margin:0 auto;padding-block:32px 64px}
+h1,h2,h3{text-wrap:balance;line-height:1.35}
+h1{font-size:28px;margin:6px 0 8px}
+h2{font-size:21px;margin:0 0 12px}
+h3{font-size:16px;margin:18px 0 8px}
+p{margin:0 0 10px;max-width:68ch}
+.eyebrow{font-size:12px;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.lead{color:var(--muted);font-size:16px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+section{padding-block:28px;border-top:1px solid var(--rule)}
+header{padding-bottom:20px}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;list-style:none}
+.toc a{display:inline-block;padding:4px 12px;border:1px solid var(--rule);border-radius:999px;color:var(--ink);text-decoration:none;font-size:14px;background:var(--surface)}
+.toc a:hover,.toc a:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:4px}
+.fact{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:14px 16px;min-width:0}
+.fact b{display:block;font-size:12px;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:4px}
+.fig{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:640px;height:auto}
+.fig svg text{font-family:var(--f-body)}
+.cap{font-size:13.5px;color:var(--muted);margin-top:8px}
+ol.steps{margin:14px 0 0;padding-left:22px}
+ol.steps li{margin:4px 0}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--rule);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap;border:1.5px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.acc{color:var(--accent)}
+.note{border-left:3px solid var(--warn);padding:8px 14px;margin:14px 0 0;color:var(--ink);background:var(--surface);border-radius:0 8px 8px 0}
+.note.blue{border-left-color:var(--accent)}
+.buy img{width:56px;height:56px;object-fit:contain;background:#fff;border:1px solid var(--rule);border-radius:6px;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.two>*{min-width:0}
+@media (max-width:720px){.two{grid-template-columns:1fr}}
+ul.plain{margin:0;padding-left:20px}
+ul.plain li{margin:4px 0}
+.check{list-style:none;padding:0;margin:0}
+.check li{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.check li:last-child{border-bottom:0}
+.box{width:15px;height:15px;border:2px solid var(--muted);border-radius:4px;margin-top:5px}
+code{font-family:var(--f-mono);font-size:13px;background:var(--accent-soft);padding:1px 6px;border-radius:4px;word-break:break-all}
+footer{color:var(--muted);font-size:13px;padding-top:24px;border-top:1px solid var(--rule)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+html{scroll-behavior:smooth}
+</style></head><body>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">최종 프로젝트 정리 · 2026-11-05 기준</div>
+  <h1>디팔레타이저를 위한 영상처리와 신경망 알고리즘 개발</h1>
+  <p class="lead">팔레트에 놓인 AA 건전지를 로봇팔이 하나씩 꺼내 퍽에 올리면, 컨베이어가 카메라 검사와 전압 측정을 거쳐 되돌아오고, 같은 로봇팔이 등급별로 나눠 담는 작은 자동화 라인입니다.</p>
+  <ul class="toc">
+    <li><a href="#overview">한눈에</a></li>
+    <li><a href="#flow">라인 흐름</a></li>
+    <li><a href="#grade">판정 기준</a></li>
+    <li><a href="#failover">멈추지 않는 라인</a></li>
+    <li><a href="#ai">신경망</a></li>
+    <li><a href="#hw">장비</a></li>
+    <li><a href="#now">지금 하는 일</a></li>
+    <li><a href="#todo">남은 일</a></li>
+    <li><a href="#files">파일 위치</a></li>
+  </ul>
+</header>
+
+<section id="overview">
+  <h2>한눈에 보기</h2>
+  <div class="facts">
+    <div class="fact"><b>분류 대상</b>다이소 알카라인 AA (4개 1,000원). 강철 겉통이라 집게와 전자석 둘 다로 집힘</div>
+    <div class="fact"><b>판정 방법</b>카메라 외관 검사(YOLO) + 부하를 건 전압·내부저항 측정</div>
+    <div class="fact"><b>결과</b><span class="pill ok">A</span> AGV로 · <span class="pill warn">B</span> B함 · <span class="pill bad">불량</span> 불량함</div>
+    <div class="fact"><b>차별점</b>집게가 약해지거나 고장 나도 전자석으로 이어서 일하는 "멈추지 않는 라인"</div>
+  </div>
+</section>
+
+<section id="flow">
+  <h2>라인 흐름</h2>
+  <p>로봇팔 한 대가 라인 시작점에 있습니다. 퍽이 컨베이어를 따라 앞으로 가서 검사를 받고, 빠르게 되돌아오면 같은 팔이 분류합니다.</p>
+  <div class="fig">
+  <svg viewBox="0 0 900 300" role="img" aria-label="라인 배치도 (위에서 본 모습)">
+    <!-- 팔레트 -->
+    <rect x="30" y="30" width="150" height="80" rx="8" fill="var(--pla)" stroke="var(--muted)"/>
+    <g fill="#2c4a8a">
+      <circle cx="55" cy="55" r="9"/><circle cx="82" cy="55" r="9"/><circle cx="109" cy="55" r="9"/><circle cx="136" cy="55" r="9"/><circle cx="163" cy="55" r="9"/>
+      <circle cx="55" cy="85" r="9"/><circle cx="82" cy="85" r="9"/><circle cx="109" cy="85" r="9"/><circle cx="136" cy="85" r="9"/><circle cx="163" cy="85" r="9"/>
+    </g>
+    <text x="30" y="22" font-size="13" fill="var(--ink)" font-weight="700">① 팔레트 2×5</text>
+    <!-- 분류함 -->
+    <rect x="30" y="200" width="56" height="50" rx="6" fill="none" stroke="var(--ok)" stroke-width="2.5"/>
+    <text x="58" y="230" font-size="13" fill="var(--ok)" text-anchor="middle" font-weight="700">A→AGV</text>
+    <rect x="96" y="200" width="44" height="50" rx="6" fill="none" stroke="var(--warn)" stroke-width="2.5"/>
+    <text x="118" y="230" font-size="13" fill="var(--warn)" text-anchor="middle" font-weight="700">B함</text>
+    <rect x="150" y="200" width="52" height="50" rx="6" fill="none" stroke="var(--bad)" stroke-width="2.5"/>
+    <text x="176" y="230" font-size="13" fill="var(--bad)" text-anchor="middle" font-weight="700">불량</text>
+    <text x="30" y="272" font-size="13" fill="var(--ink)" font-weight="700">⑦ 분류함</text>
+    <!-- 로봇팔 -->
+    <circle cx="245" cy="150" r="34" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.5"/>
+    <text x="245" y="146" font-size="13" fill="var(--accent)" text-anchor="middle" font-weight="700">로봇팔</text>
+    <text x="245" y="163" font-size="11.5" fill="var(--accent)" text-anchor="middle">6축</text>
+    <path d="M220 125 L170 105" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+    <path d="M222 175 L180 200" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+    <!-- 컨베이어 -->
+    <rect x="300" y="128" width="570" height="44" rx="22" fill="var(--belt)"/>
+    <rect x="300" y="138" width="8" height="24" fill="var(--bad)"/>
+    <text x="292" y="196" font-size="11.5" fill="var(--muted)">원점 스위치</text>
+    <!-- 퍽 -->
+    <circle cx="335" cy="150" r="15" fill="var(--pla)" stroke="var(--plaInk)"/>
+    <circle cx="335" cy="150" r="7" fill="#2c4a8a"/>
+    <text x="335" y="112" font-size="12.5" fill="var(--ink)" text-anchor="middle" font-weight="700">② 퍽</text>
+    <!-- 검사 부스 -->
+    <rect x="470" y="96" width="120" height="108" rx="6" fill="#1d232b" opacity=".92"/>
+    <text x="530" y="88" font-size="13" fill="var(--ink)" text-anchor="middle" font-weight="700">③ 검사 부스</text>
+    <text x="530" y="226" font-size="12" fill="var(--muted)" text-anchor="middle">카메라 + 고정 조명 · YOLO</text>
+    <!-- 전압 스테이션 -->
+    <rect x="650" y="106" width="96" height="88" rx="6" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+    <text x="698" y="88" font-size="13" fill="var(--ink)" text-anchor="middle" font-weight="700">④ 전압 측정</text>
+    <text x="698" y="226" font-size="12" fill="var(--muted)" text-anchor="middle">캠식 측정 헤드</text>
+    <!-- 화살표 -->
+    <path d="M360 58 H800" stroke="var(--ink)" stroke-width="2" fill="none" marker-end="url(#ar)"/>
+    <text x="580" y="50" font-size="12.5" fill="var(--ink)" text-anchor="middle">앞으로 (검사)</text>
+    <path d="M800 252 H360" stroke="var(--accent)" stroke-width="2.5" fill="none" marker-end="url(#ar2)"/>
+    <text x="580" y="276" font-size="12.5" fill="var(--accent)" text-anchor="middle" font-weight="700">⑤ 빠르게 복귀 → ⑥ 원점에서 위치 0으로 재설정</text>
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/></marker>
+      <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--accent)"/></marker>
+    </defs>
+  </svg>
+  </div>
+  <p class="cap">① YOLO로 건전지 칸 찾기 → ② − 극이 위로 오게 퍽에 세움 → ③ 외관 검사 → ④ 전압 측정 → ⑤⑥ 빠르게 복귀하고 원점에서 위치 재설정 → ⑦ 같은 팔이 등급별로 분류</p>
+</section>
+
+<section id="grade">
+  <h2>판정 기준</h2>
+  <p>부하 없이 한 번, 3.3Ω 부하를 0.4초 걸고 한 번 전압을 재서 <b>내부저항</b>을 계산합니다. 쓴 건전지일수록 부하를 걸면 전압이 더 떨어집니다.</p>
+  <div>
+    <div>
+      <p class="cap" style="margin:0 0 6px">등급 기준 (임시값, 시험 데이터로 확정)</p>
+      <div class="tbl"><table>
+        <tr><th>등급</th><th>무부하 전압</th><th>내부저항</th><th>보내는 곳</th></tr>
+        <tr><td><span class="pill ok">A</span></td><td class="mono">1.50V 이상</td><td class="mono">0.35Ω 이하</td><td>AGV</td></tr>
+        <tr><td><span class="pill warn">B</span></td><td class="mono">1.30V 이상</td><td class="mono">1.0Ω 이하</td><td>B함</td></tr>
+        <tr><td><span class="pill bad">불량</span></td><td colspan="2">그 외, 또는 외관 불량</td><td>불량함</td></tr>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section id="failover">
+  <h2>멈추지 않는 라인</h2>
+  <p>집게 상태를 서보 전류(INA219)로 보고 작업 방식을 바꿉니다.</p>
+  <div class="tbl"><table>
+    <tr><th>상태</th><th>작업 방식</th></tr>
+    <tr><td><span class="pill ok">정상</span></td><td>집게로 집음</td></tr>
+    <tr><td><span class="pill warn">집게 약해짐</span></td><td>집게 + 전자석</td></tr>
+    <tr><td><span class="pill bad">집게 고장</span></td><td>전자석만, 느린 속도</td></tr>
+    <tr><td><span class="pill bad">팔 정지</span></td><td>사람이 퍽에 올리는 수동 모드</td></tr>
+  </table></div>
+  <div class="note"><b>미정:</b> 집게 사이에 전자석 달 공간이 없음. 옆 브래킷으로 달지, 전자석만 쓸지는 흡착 테스트 후 결정.</div>
+</section>
+
+<section id="ai">
+  <h2>신경망 (주제의 "신경망 알고리즘" 부분)</h2>
+  <ul class="plain">
+    <li><b>YOLO 팔레트 인식</b> (필수): 건전지가 있는 칸과 위치를 찾아 로봇팔에 전달</li>
+    <li><b>YOLO 외관 불량</b> (필수): 포장 찢김, 녹, 찌그러짐, 극성 반대</li>
+    <li><b>선택:</b> 이상 탐지, 전압 데이터 MLP 등급 분류, 서보 전류 예지보전</li>
+  </ul>
+</section>
+
+<section id="hw">
+  <h2>장비 구성</h2>
+  <div class="tbl"><table>
+    <tr><th>장비</th><th>내용</th></tr>
+    <tr><td>로봇팔</td><td>CSR001 6축 키트 (PCA9685 포함) · <span class="warn">힘이 약해 전원부터 점검</span></td></tr>
+    <tr><td>컨베이어</td><td>SCIPIA 스텝모터 미니 컨베이어</td></tr>
+    <tr><td>전자석</td><td>12V 25N + IRF520 모듈 + 1N4007</td></tr>
+    <tr><td>검사 부스</td><td>검정 보드롱 + LED 스트립 + 카메라</td></tr>
+    <tr><td>3D 출력물</td><td>퍽, 팔레트, 전자석 브래킷, 측정 헤드 등 (설계 완료, 실측 후 출력)</td></tr>
+  </table></div>
+</section>
+
+<section id="now">
+  <h2>지금 하는 일: 전압 측정 회로 먼저 시험</h2>
+  <p>퍽과 측정 헤드를 만들기 전에, AA 홀더에 건전지를 끼워 <b>측정 회로와 코드부터</b> 확인합니다. 여기서 산 부품은 나중에 측정 헤드에 그대로 옮겨 써서 버리는 것이 없습니다.</p>
+
+  <h3>구매 목록 (쿠팡에서 한 번에 주문)</h3>
+  <div class="tbl buy"><table>
+    <tr><th>사진</th><th>부품</th><th>하는 일</th><th>수량</th></tr>
+    <tr><td><img src="data:image/jpeg;base64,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" alt="ADS1115"></td><td><b>ADS1115</b> 16비트 ADC 모듈</td><td>건전지 전압을 아주 정밀하게 읽음 (아두이노 핀은 약 5mV 단위라 부족)</td><td class="mono">1</td></tr>
+    <tr><td><img src="data:image/jpeg;base64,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" alt="IRLZ44N"></td><td><b>IRLZ44N</b> MOSFET <span class="bad" style="font-size:12.5px">(IRFZ44N 아님)</span></td><td>아두이노 신호로 부하를 0.4초만 켜고 끄는 스위치</td><td class="mono">2</td></tr>
+    <tr><td><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAB4AKADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAopOaWgAooooAKKKKACiiigAooooAKKKKACiiigAoooJAGScCgAqOSVU9z/ACrntf129sLiJLe3Hk/eaQnlx6D+6PUmrWm6pb6lbCaFsNjLKTgj3Ge3+11NSpJuxCqJy5epfFw6SZfle/qKtqwYAggg1R2/L07ZA6fjz0+p5piu8B3IcrjJB6Y9fp7nrWT5qbvuvxRqrP1NKiooLiOcHafmHVe4qWtoyUldEtWCiiimAUUUUAFFFFABRRRQAUUUUAFFFFADWYKOahYkjLHr2HP/AOv+VTsu4YquUKkg8/Xp/n2rOU3GWuw7Fe5toru2aCSMPG/brk+vPX6niuQvtMbQJxd20rNuPyzN8209OB/G5zgdhXb7SAcjJPUE9fcnsPaoLiFJoisg37h24P4f3R705wUteplOmpLzKGm6pFqMTchJ0IEsRO7a3vj7ze3atFEaVmCjHPJPOD7+p9ugrmbbwxdjXYpYpvIsYPmiKe/UAdyecsfWuzVQqgKAAOgFEG2tQpuTXvIihtIYHaRF+dhhmJyTU1FFUklsaBRRRTAKKKKACiiigAooooAKKKKACiiigAprruXFOopNKSswKbNhth4/3un1PrUqQ7uXzgnOD1b6/wCFSPCjsGI5FPqKcZRVn8huwUUUVoIKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP//Z" alt="10옴"></td><td><b>10Ω 1W</b> 저항 (5개 묶음)</td><td>3개를 병렬로 묶어 약 3.3Ω 부하로 씀. 2개는 예비</td><td class="mono">5</td></tr>
+    <tr><td><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAB4AKADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAopOaWgAooooAKKKKACiiigAooooAKKKKACiiigAoooJAGScCgAqOSVU9z/ACrntf129sLiJLe3Hk/eaQnlx6D+6PUmrWm6pb6lbCaFsNjLKTgj3Ge3+11NSpJuxCqJy5epfFw6SZfle/qKtqwYAggg1R2/L07ZA6fjz0+p5piu8B3IcrjJB6Y9fp7nrWT5qbvuvxRqrP1NKiooLiOcHafmHVe4qWtoyUldEtWCiiimAUUUUAFFFFABRRRQAUUUUAFFFFADWYKOahYkjLHr2HP/AOv+VTsu4YquUKkg8/Xp/n2rOU3GWuw7Fe5toru2aCSMPG/brk+vPX6niuQvtMbQJxd20rNuPyzN8209OB/G5zgdhXb7SAcjJPUE9fcnsPaoLiFJoisg37h24P4f3R705wUteplOmpLzKGm6pFqMTchJ0IEsRO7a3vj7ze3atFEaVmCjHPJPOD7+p9ugrmbbwxdjXYpYpvIsYPmiKe/UAdyecsfWuzVQqgKAAOgFEG2tQpuTXvIihtIYHaRF+dhhmJyTU1FFUklsaBRRRTAKKKKACiiigAooooAKKKKACiiigAprruXFOopNKSswKbNhth4/3un1PrUqQ7uXzgnOD1b6/wCFSPCjsGI5FPqKcZRVn8huwUUUVoIKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP//Z" alt="10k"></td><td><b>10kΩ</b> 저항</td><td>2개는 측정선 보호, 1개는 스위치가 저절로 켜지지 않게 잡아 둠</td><td class="mono">3</td></tr>
+    <tr><td><img src="data:image/jpeg;base64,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" alt="AA 홀더"></td><td><b>AA 홀더</b></td><td>건전지를 끼워 회로에 연결. 나중엔 비교 기준 측정대</td><td class="mono">1</td></tr>
+    <tr><td><img src="data:image/jpeg;base64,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" alt="AA"></td><td><b>다이소 AA</b></td><td>새 건전지 기준값. 쓰던 건전지는 따로 모음</td><td class="mono">1팩</td></tr>
+  </table></div>
+  <p class="cap">학교 것 사용: 아두이노, 브레드보드, 점퍼선, 멀티미터, 납땜 도구.</p>
+
+  <h3>회로도</h3>
+  <div class="fig">
+  <svg viewBox="0 0 900 470" role="img" aria-label="전압 측정 시험 회로도">
+    <defs><g id="gnd"><path d="M-14 0 H14 M-9 6 H9 M-4 12 H4" stroke="var(--ink)" stroke-width="2"/></g></defs>
+    <rect x="58" y="100" width="84" height="240" rx="10" fill="none" stroke="var(--muted)" stroke-dasharray="5 4"/>
+    <text x="112" y="358" font-size="12.5" fill="var(--muted)">AA 홀더</text>
+    <line x1="100" y1="110" x2="100" y2="200" stroke="var(--ink)" stroke-width="2"/>
+    <line x1="78" y1="200" x2="122" y2="200" stroke="var(--ink)" stroke-width="3"/>
+    <line x1="88" y1="214" x2="112" y2="214" stroke="var(--ink)" stroke-width="6"/>
+    <line x1="100" y1="214" x2="100" y2="330" stroke="var(--ink)" stroke-width="2"/>
+    <text x="128" y="196" font-size="15" fill="var(--ink)" font-weight="700">+</text>
+    <text x="124" y="232" font-size="15" fill="var(--ink)" font-weight="700">−</text>
+    <text x="66" y="276" font-size="12.5" fill="var(--muted)">AA</text>
+    <circle cx="100" cy="110" r="5" fill="var(--ink)"/><circle cx="100" cy="330" r="5" fill="var(--ink)"/>
+    <path d="M100 110 H330 V130" stroke="var(--load)" stroke-width="4" fill="none"/>
+    <rect x="316" y="130" width="28" height="70" rx="3" fill="var(--surface)" stroke="var(--load)" stroke-width="3"/>
+    <text x="352" y="158" font-size="14" fill="var(--ink)" font-weight="700">10Ω 1W × 3 병렬</text>
+    <text x="352" y="176" font-size="12.5" fill="var(--muted)">약 3.3Ω, 약 0.45A</text>
+    <path d="M330 200 V236 H318" stroke="var(--load)" stroke-width="4" fill="none"/>
+    <line x1="318" y1="226" x2="318" y2="294" stroke="var(--ink)" stroke-width="3"/>
+    <line x1="308" y1="236" x2="308" y2="284" stroke="var(--ink)" stroke-width="3"/>
+    <path d="M318 284 H330 V340" stroke="var(--load)" stroke-width="4" fill="none"/>
+    <path d="M321 260 l9 -5 v10 z" fill="var(--ink)"/>
+    <path d="M318 260 H330 V284" stroke="var(--ink)" stroke-width="2" fill="none"/>
+    <text x="344" y="252" font-size="14" fill="var(--ink)" font-weight="700">IRLZ44N</text>
+    <text x="344" y="270" font-size="12.5" fill="var(--muted)">앞면 왼쪽부터 G · D · S</text>
+    <use href="#gnd" x="330" y="340"/>
+    <path d="M308 260 H212" stroke="var(--ink)" stroke-width="2" fill="none"/>
+    <circle cx="250" cy="260" r="3.5" fill="var(--ink)"/>
+    <text x="170" y="250" font-size="14" fill="var(--ink)" font-weight="700">D9</text>
+    <text x="160" y="268" font-size="12.5" fill="var(--muted)">아두이노</text>
+    <path d="M250 260 V282" stroke="var(--ink)" stroke-width="2"/>
+    <rect x="242" y="282" width="16" height="40" rx="3" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
+    <text x="264" y="306" font-size="12.5" fill="var(--muted)">10kΩ</text>
+    <path d="M250 322 V340" stroke="var(--ink)" stroke-width="2"/>
+    <use href="#gnd" x="250" y="340"/>
+    <path d="M100 330 V380" stroke="var(--ink)" stroke-width="4"/>
+    <use href="#gnd" x="100" y="380"/>
+    <path d="M100 110 V60 H420" stroke="var(--accent)" stroke-width="2" fill="none"/>
+    <rect x="420" y="52" width="46" height="16" rx="3" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+    <text x="424" y="44" font-size="12.5" fill="var(--muted)">10kΩ</text>
+    <path d="M466 60 H640" stroke="var(--accent)" stroke-width="2" fill="none"/>
+    <path d="M100 330 H40 V430 H420" stroke="var(--accent)" stroke-width="2" fill="none"/>
+    <rect x="420" y="422" width="46" height="16" rx="3" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+    <text x="424" y="456" font-size="12.5" fill="var(--muted)">10kΩ</text>
+    <path d="M466 430 H600 V110 H640" stroke="var(--accent)" stroke-width="2" fill="none"/>
+    <rect x="640" y="30" width="150" height="190" rx="6" fill="#4a2d7a"/>
+    <text x="715" y="130" fill="#ffffff" font-size="16" font-weight="700" text-anchor="middle">ADS1115</text>
+    <text x="650" y="64" fill="#ffffff" font-size="13">A0</text>
+    <text x="650" y="114" fill="#ffffff" font-size="13">A1</text>
+    <g font-size="13" fill="#ffffff" text-anchor="end"><text x="782" y="54">VDD</text><text x="782" y="84">GND</text><text x="782" y="114">SCL</text><text x="782" y="144">SDA</text><text x="782" y="174">ADDR</text></g>
+    <g stroke="var(--ink)" stroke-width="2"><path d="M790 50 H812"/><path d="M790 80 H812"/><path d="M790 110 H812"/><path d="M790 140 H812"/><path d="M790 170 H812"/></g>
+    <g font-size="13" fill="var(--ink)"><text x="818" y="54">5V</text><text x="818" y="84">GND</text><text x="818" y="114">A5</text><text x="818" y="144">A4</text><text x="818" y="174">GND</text></g>
+    <text x="642" y="240" font-size="12.5" fill="var(--muted)">→ 아두이노 핀 (Mega: SDA 20, SCL 21)</text>
+    <g transform="translate(640,300)">
+      <line x1="0" y1="0" x2="36" y2="0" stroke="var(--load)" stroke-width="4"/><text x="46" y="5" font-size="12.5" fill="var(--muted)">부하 전류 (굵고 짧게)</text>
+      <line x1="0" y1="26" x2="36" y2="26" stroke="var(--accent)" stroke-width="2"/><text x="46" y="31" font-size="12.5" fill="var(--muted)">측정선 (단자에 따로)</text>
+      <use href="#gnd" x="18" y="48"/><text x="46" y="57" font-size="12.5" fill="var(--muted)">아두이노 GND에 연결</text>
+    </g>
+  </svg>
+  </div>
+  <p class="cap">핵심: <b>파란 측정선을 빨간 부하선과 따로</b> 홀더 단자에 직접 연결합니다. ADS1115가 A0−A1을 바로 재서, 부하 전류가 선과 브레드보드에서 만드는 전압 손실이 측정값에 섞이지 않습니다.</p>
+
+  <h3>시험 순서</h3>
+  <ol class="steps">
+    <li>병렬 10Ω 3개를 멀티미터로 재서 코드의 <code>R_LOAD</code>에 입력</li>
+    <li>Adafruit ADS1X15 라이브러리 설치 → 업로드 → 시리얼 모니터 115200</li>
+    <li><code>v</code>로 멀티미터와 비교 (3mV 이내면 정상) → <code>m</code>으로 측정</li>
+    <li>새것 · 쓰던 것 · 다 쓴 것 각 3개 이상 재서 등급 기준 확정</li>
+  </ol>
+</section>
+
+<section id="todo">
+  <h2>남은 일과 결정할 것</h2>
+  <div class="two">
+    <div>
+      <h3>진행 순서</h3>
+      <ol class="steps" style="margin-top:0">
+        <li><b>전압 측정 회로 시험</b> <span class="pill acc">지금</span></li>
+        <li>로봇팔 힘 점검, 전자석 흡착 테스트</li>
+        <li>벨트 폭·높이, 팔 도달 거리 실측 → 3D 파일 값 수정 → 출력</li>
+        <li>컨베이어 제어 (왕복, 가감속, 원점 복귀)</li>
+        <li>YOLO 데이터 수집과 학습 (팔레트, 외관 불량)</li>
+        <li>전체 통합과 분류 시연</li>
+      </ol>
+    </div>
+    <div>
+      <h3>결정·확인 필요</h3>
+      <ul class="check">
+        <li><span class="box"></span><span>전자석 장착 위치 (집게 사이 공간 없음) 또는 전자석만 사용</span></li>
+        <li><span class="box"></span><span>로봇팔 서보 모델과 전원 사양</span></li>
+        <li><span class="box"></span><span>3D 프린터 사용 가능 여부, 카메라 종류</span></li>
+        <li><span class="box"></span><span>등급 기준값 (전압 시험 데이터로)</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="note blue"><b>안전:</b> 알카라인 AA만 사용. 불량 샘플은 외관만 바꾸고 찌르거나 가열하지 않음.</div>
+</section>
+
+<section id="files">
+  <h2>파일 위치 (<span class="mono">C:\최종프로젝트</span>)</h2>
+  <div class="tbl"><table>
+    <tr><th>폴더 / 파일</th><th>내용</th></tr>
+    <tr><td><code>전압측정_테스트\전압측정_구매목록_회로도.html</code></td><td>전압 측정 시험용 구매 목록, 회로도, 시험 순서</td></tr>
+    <tr><td><code>전압측정_테스트\전압측정_테스트\전압측정_테스트.ino</code></td><td>전압 측정 시험 아두이노 코드 (<code>m</code> 측정, <code>v</code> 전압계)</td></tr>
+    <tr><td><code>부품목록\부품표.html</code></td><td>전체 라인 부품표 (사진, 용도, 가격)</td></tr>
+    <tr><td><code>3D설계\</code></td><td>3D 출력 설계 (측정 헤드는 07번 캠식이 최종)</td></tr>
+    <tr><td><code>시뮬레이션\</code></td><td>Wokwi 컨베이어 제어, Falstad 전자석 회로</td></tr>
+  </table></div>
+</section>
+
+<footer>2026-11-05 기준 정리. 등급 기준값과 일부 장비 사양은 시험·실측 후 바뀔 수 있습니다.</footer>
+</div>
+
+</body></html>

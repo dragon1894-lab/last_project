@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>퍽 아랫단 도면</title>
+<style>
+:root{--bg:#f6f5f1;--paper:#fff;--ink:#22252b;--muted:#6b6f78;--line:#22252b;--hid:#8a8f99;--dim:#2f6db5;--band:#c8902a;--wire:#c0392b;--hatch:#b9bcc4;--void:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17191d;--paper:#1f2228;--ink:#e8e6e1;--muted:#a3a7b0;--line:#e8e6e1;--hid:#8d929c;--dim:#7fb0ec;--band:#e2b153;--wire:#ef6f5e;--hatch:#4a4e57;--void:#1f2228}}
+:root[data-theme="dark"]{--bg:#17191d;--paper:#1f2228;--ink:#e8e6e1;--muted:#a3a7b0;--line:#e8e6e1;--hid:#8d929c;--dim:#7fb0ec;--band:#e2b153;--wire:#ef6f5e;--hatch:#4a4e57;--void:#1f2228}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;line-height:1.6}
+main{max-width:1200px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+.sheet{background:var(--paper);border:1px solid var(--hatch);border-radius:10px;padding:8px;margin-bottom:18px}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--ink);font-size:13px}svg .d{fill:var(--dim);font-size:12px}svg .h{font-size:14px;font-weight:600}svg .m{fill:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.box{background:var(--paper);border:1px solid var(--hatch);border-radius:10px;padding:14px 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--hatch);padding:5px 6px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+li{margin:3px 0}.warn{color:var(--wire);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);padding:4px 8px}.legend i{display:inline-block;width:26px;border-top:2px solid;vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>퍽 아랫단 도면</h1>
+  <p class="sub">68 × 68 × 12 · 가이드 레일 사이로 지나가는 부분. 건전지 구멍 아래쪽, 바닥 접점판 자리, 전선 통로, 니켈 띠 홈, M5 너트 자리가 모두 이 안에 있어요. 단위 mm · 원본 <b>08_계단퍽.scad</b></p>
+
+  <div class="sheet"><svg id="dwg" viewBox="0 0 1200 820" role="img" aria-label="퍽 아랫단 평면도, 단면도, 정면도, 측면도"></svg>
+    <div class="legend"><span><i style="border-color:var(--line)"></i>외형선</span><span><i style="border-color:var(--hid);border-top-style:dashed"></i>숨은선 (속)</span><span><i style="border-color:var(--band);border-top-width:6px;opacity:.6"></i>니켈 띠 홈</span><span><i style="border-color:var(--wire);border-top-width:3px"></i>전선 통로</span><span><i style="border-color:var(--hatch);border-top-width:6px"></i>단면 (잘린 면)</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <h2>치수 (하나씩)</h2>
+      <table>
+        <tr><th>부분</th><th>치수</th><th>위치</th></tr>
+        <tr><td>가로 (X)</td><td class="n">68</td><td>레일 간격 약 70 → 양쪽 1씩 여유</td></tr>
+        <tr><td>세로 (Y)</td><td class="n">68</td><td>가로와 같음 (어느 방향으로 놓아도 됨)</td></tr>
+        <tr><td>높이 (Z)</td><td class="n">12</td><td>바닥 0 ~ 윗면 12 (그 위에 위 단 35 × 35 × 18)</td></tr>
+        <tr><td>모서리 깎음</td><td class="n">3 × 45°</td><td>세로 모서리 4곳</td></tr>
+        <tr><td>건전지 구멍</td><td class="n">Ø15.5</td><td>가운데, 높이 5부터 위로 뚫림 (아랫단 안 깊이 7)</td></tr>
+        <tr><td>바닥 접점판 자리</td><td class="n">Ø13 × 0.8</td><td>구멍 바닥, 높이 4.2 ~ 5</td></tr>
+        <tr><td>구멍 아래 바닥 두께</td><td class="n">4.2</td><td>접점판 자리 밑 (전선 통로가 이 안을 지나감)</td></tr>
+        <tr><td>니켈 띠 홈</td><td class="n">높이 3 ~ 10 · 깊이 0.3</td><td>네 옆면 한 바퀴, 폭 7, 둘레 약 265</td></tr>
+        <tr><td>전선 통로</td><td class="n">Ø2.4</td><td>가운데 → 앞(−Y)으로 31 → 위로 → 앞면 창</td></tr>
+        <tr><td>납땜 창</td><td class="n">5 × 5 · 깊이 1.1</td><td>앞면 가운데, 높이 4 ~ 9 (띠 안쪽)</td></tr>
+        <tr><td>M5 너트 자리</td><td class="n">맞변 8.2 · 깊이 4.2</td><td>4곳, 중심 (±26, ±26), 바닥에서 넣음</td></tr>
+      </table>
+    </div>
+    <div class="box">
+      <h2>선 연결 (아랫단 안)</h2>
+      <ol>
+        <li><b>바닥 접점판:</b> 스프링 키트 평판을 Ø13으로 자르고, 뒷면(탭)에 전선(AWG26, 약 60) 한쪽 끝을 납땜</li>
+        <li><b>통로에 넣기:</b> 전선을 구멍 바닥 가운데 작은 구멍으로 넣어 → 아래로 2 → 앞쪽으로 31 → 위로 3.5 → 앞면 <b>납땜 창</b>으로 빼냄</li>
+        <li>접점판을 자리(Ø13 × 0.8)에 넣고 가장자리만 순간접착제로 고정. 볼록한 면이 위 (건전지 + 극이 닿음)</li>
+        <li><b>니켈 띠:</b> 폭 7, 길이 약 265로 자르고, 창으로 나온 전선 끝을 띠 <b>안쪽 면</b>에 먼저 납땜 (플럭스 사용)</li>
+        <li>띠를 창 위치부터 홈(높이 3 ~ 10)에 한 바퀴 감고, 끝을 1 ~ 2 겹쳐 순간접착제로 고정</li>
+        <li><b>너트:</b> 바닥에서 M5 너트 4개를 끼우고 테이프나 접착제로 막음 (무게추)</li>
+        <li><b>확인:</b> 멀티미터로 접점판 ↔ 띠 네 면 모두 0Ω 근처</li>
+      </ol>
+      <h2 style="margin-top:12px">주의</h2>
+      <ul>
+        <li>구멍 안쪽 벽에는 금속을 붙이지 않음 (거꾸로 꽂힌 건전지 몸통과 합선)</li>
+        <li>전선 통로가 좁으면 탭 폭을 재서 통로를 Ø3으로 넓힘 (scad <code>wire_d</code>)</li>
+        <li class="warn">띠 이음매·납땜 자리가 홈 밖으로 튀어나오면 레일에 걸림 → 사포로 평평하게</li>
+      </ul>
+    </div>
+  </div>
+</main>
+<script>
+(function(){
+const P={W:68,H:12,C:3,HD:15.5,HB:5,PD:13,PT:.8,B0:3,B1:10,BT:.3,WD:2.4,NAF:8.2,NT:4.2,NP:26,WIN:5,SIDE:31};
+const WZ=P.HB-P.PT-P.WD/2, BM=(P.B0+P.B1)/2;
+const svg=document.getElementById('dwg');let out='';
+const f=v=>Math.round(v*10)/10;
+const add=s=>out+=s;
+const st=(c,w,dash)=>`stroke="var(--${c})" stroke-width="${w}" fill="none"${dash?` stroke-dasharray="${dash}"`:''}`;
+const L=(x1,y1,x2,y2,c='line',w=1.4,dash)=>add(`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" ${st(c,w,dash)}/>`);
+const R=(x,y,w,h,c='line',sw=1.4,dash,fill='none')=>add(`<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" ${st(c,sw,dash).replace('fill="none"',`fill="${fill}"`)}/>`);
+const PL=(pts,c='line',w=1.4,dash,fill='none')=>add(`<polygon points="${pts.map(p=>f(p[0])+','+f(p[1])).join(' ')}" ${st(c,w,dash).replace('fill="none"',`fill="${fill}"`)}/>`);
+const PO=(pts,c,w,dash,cap='round')=>add(`<polyline points="${pts.map(p=>f(p[0])+','+f(p[1])).join(' ')}" ${st(c,w,dash)} stroke-linecap="${cap}" stroke-linejoin="round"/>`);
+const CI=(x,y,r,c='line',w=1.4,dash)=>add(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" ${st(c,w,dash)}/>`);
+const T=(x,y,s,cls='',a='start')=>add(`<text x="${f(x)}" y="${f(y)}" class="${cls}" text-anchor="${a}">${s}</text>`);
+const ar=(x,y,dx,dy)=>{const a=Math.atan2(dy,dx),s=6;add(`<path d="M${f(x)} ${f(y)}L${f(x-s*Math.cos(a-.4))} ${f(y-s*Math.sin(a-.4))}M${f(x)} ${f(y)}L${f(x-s*Math.cos(a+.4))} ${f(y-s*Math.sin(a+.4))}" ${st('dim',1.1)}/>`)};
+function dimH(x1,x2,y0,yl,t,ty){L(x1,y0,x1,yl+(yl>y0?5:-5),'dim',.8);L(x2,y0,x2,yl+(yl>y0?5:-5),'dim',.8);L(x1,yl,x2,yl,'dim',1);ar(x1,yl,-1,0);ar(x2,yl,1,0);T((x1+x2)/2,yl+(ty??-5),t,'d','middle')}
+function dimV(y1,y2,x0,xl,t,right=true){L(x0,y1,xl+(xl>x0?5:-5),y1,'dim',.8);L(x0,y2,xl+(xl>x0?5:-5),y2,'dim',.8);L(xl,y1,xl,y2,'dim',1);ar(xl,y1,0,-1);ar(xl,y2,0,1);T(xl+(right?6:-6),(y1+y2)/2+4,t,'d',right?'start':'end')}
+const hatchId='hx';add(`<defs><pattern id="${hatchId}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--hatch)" stroke-width="2"/></pattern></defs>`);
+
+/* ① 평면도 (위에서) k=5, +Y 위쪽 */
+{const k=5,cx=300,cy=270,h=P.W/2*k,c=P.C*k;
+ T(cx,36,'① 평면도 (위에서 본 모습)','h','middle');
+ PL([[cx-h+c,cy-h],[cx+h-c,cy-h],[cx+h,cy-h+c],[cx+h,cy+h-c],[cx+h-c,cy+h],[cx-h+c,cy+h],[cx-h,cy+h-c],[cx-h,cy-h+c]]);
+ const hb=(P.W/2-P.BT)*k; R(cx-hb,cy-hb,2*hb,2*hb,'band',3,null,'none');
+ CI(cx,cy,P.HD/2*k);CI(cx,cy,P.PD/2*k,'hid',1.1,'5 4');
+ const Rn=P.NAF/Math.cos(Math.PI/6)/2*k;
+ for(const sx of[-1,1])for(const sy of[-1,1]){const nx=cx+sx*P.NP*k,ny=cy-sy*P.NP*k,pts=[];for(let i=0;i<6;i++){const a=(45+60*i)*Math.PI/180;pts.push([nx+Rn*Math.cos(a),ny-Rn*Math.sin(a)])}PL(pts,'hid',1.1,'5 4');L(nx-4,ny,nx+4,ny,'hid',.6);L(nx,ny-4,nx,ny+4,'hid',.6)}
+ PO([[cx,cy],[cx,cy+P.SIDE*k],[cx,cy+h]],'wire',P.WD*k*.5,'7 4');
+ R(cx-P.WIN/2*k,cy+h-1.1*k,P.WIN*k,1.1*k,'hid',1,'3 3');
+ L(cx-h-18,cy,cx+h+18,cy,'hid',.6,'14 4 3 4');L(cx,cy-h-18,cx,cy+h+30,'hid',.6,'14 4 3 4');
+ T(cx+h+20,cy-6,'A','h');T(cx+h+20,cy+14,'↓','m');
+ dimH(cx-h,cx+h,cy-h,cy-h-30,'68 (가로 X)');
+ dimV(cy-h,cy+h,cx-h,cx-h-30,'68 (세로 Y)',false);
+ dimH(cx-P.NP*k,cx+P.NP*k,cy+h,cy+h+28,'52 (너트 중심 간격)',16);
+ T(cx+P.HD/2*k+6,cy-P.HD/2*k-2,'Ø15.5 구멍','m');
+ T(cx+12,cy+P.SIDE*k-24,'전선 통로','m');
+ T(cx,cy+h+58,'앞 (−Y) · 납땜 창 쪽','m','middle');}
+
+/* ② 단면 A-A (가운데를 세로로 자름) k=7, 왼쪽 = 앞(−Y) */
+{const k=7,x0=640,zb=300,X=y=>x0+(y+P.W/2)*k,Z=z=>zb-z*k;
+ T(X(0),36,'② 단면 A-A (가운데를 앞뒤로 자른 모습, 2배 가까이)','h','middle');
+ const sol=[[X(-34),Z(0)],[X(34),Z(0)],[X(34),Z(P.B0)],[X(34-P.BT),Z(P.B0)],[X(34-P.BT),Z(P.B1)],[X(34),Z(P.B1)],[X(34),Z(P.H)],[X(-34),Z(P.H)],[X(-34),Z(P.B1)],[X(-34+P.BT),Z(P.B1)],[X(-34+P.BT),Z(P.B0)],[X(-34),Z(P.B0)]];
+ PL(sol,'line',1.4,null,`url(#${hatchId})`);
+ const vf='var(--void)';
+ R(X(-P.HD/2),Z(P.H)-1,P.HD*k,(P.H-P.HB)*k+1,'line',1.4,null,vf);
+ R(X(-P.PD/2),Z(P.HB),P.PD*k,P.PT*k,'line',1.2,null,vf);
+ const wp=[[X(0),Z(P.HB+.1)],[X(0),Z(WZ)],[X(-P.SIDE),Z(WZ)],[X(-P.SIDE),Z(BM)],[X(-35),Z(BM)]];
+ PO(wp,'line',P.WD*k+2.4);PO(wp,'void',P.WD*k);PO(wp,'wire',2.2);
+ R(X(-34)-1,Z(BM+2.5),(1+P.BT+.8)*k+1,P.WIN*k,'line',1.2,null,vf);
+ L(X(-34)+.5,Z(P.B1),X(-34)+.5,Z(P.B0),'band',4);L(X(34)-.5,Z(P.B1),X(34)-.5,Z(P.B0),'band',4);
+ L(X(-34)-25,Z(P.H),X(34)+25,Z(P.H),'hid',.5,'3 4');
+ dimH(X(-34),X(34),Z(0),Z(0)+34,'68',16);
+ dimV(Z(P.H),Z(0),X(34),X(34)+70,'12 (높이 Z)');
+ dimV(Z(P.B1),Z(P.B0),X(34),X(34)+30,'띠 3~10');
+ dimV(Z(P.H),Z(P.HB),X(P.HD/2),X(P.HD/2)+40,'7 (구멍)');
+ dimV(Z(P.HB),Z(0),X(P.PD/2)+6,X(P.HD/2)+86,'5');
+ dimH(X(-P.HD/2),X(P.HD/2),Z(P.H),Z(P.H)-22,'Ø15.5');
+ dimH(X(-P.SIDE),X(0),Z(WZ),Z(0)+18,'31',13);
+ L(X(-P.PD/2)+8,Z(P.HB)-2,X(-P.PD/2)-40,Z(P.H)-46,'hid',.6,'3 3');T(X(-P.PD/2)-44,Z(P.H)-50,'접점판 자리 Ø13 × 0.8','m','end');
+ L(X(-P.SIDE/2),Z(WZ)+3,X(-P.SIDE/2),Z(0)+56,'hid',.6,'3 3');T(X(-P.SIDE/2),Z(0)+70,'전선 통로 Ø2.4 (중심 높이 3)','m','middle');
+ T(X(-34)-6,Z(BM+2.5)-8,'납땜 창 5×5','m','end');
+ T(X(-34)-6,Z(0)+4,'앞 (−Y)','m','end');T(X(34)+6,Z(0)+18,'뒤 (+Y)','m');}
+
+/* ③ 정면도 (앞 −Y에서) k=5 */
+{const k=5,cx=300,zb=700,h=P.W/2*k,Z=z=>zb-z*k,X=x=>cx+x*k;
+ T(cx,560,'③ 정면도 (앞에서 본 모습)','h','middle');
+ R(X(-34),Z(P.H),P.W*k,P.H*k);
+ R(X(-34),Z(P.B1),P.W*k,(P.B1-P.B0)*k,'band',1,null,'var(--band)" fill-opacity=".28');add('');
+ svg.dataset.x=1;
+ L(X(-34+P.C),Z(0),X(-34+P.C),Z(P.H),'line',.8);L(X(34-P.C),Z(0),X(34-P.C),Z(P.H),'line',.8);
+ R(X(-P.WIN/2),Z(BM+2.5),P.WIN*k,P.WIN*k,'line',1.4,null,'var(--void)');
+ R(X(-P.HD/2),Z(P.H),P.HD*k,(P.H-P.HB)*k,'hid',1.1,'5 4');
+ for(const s of[-1,1])R(X(s*P.NP-4.7),Z(P.NT),9.4*k,P.NT*k,'hid',1.1,'5 4');
+ dimH(X(-34),X(34),Z(0),Z(0)+34,'68 (가로 X)',16);
+ dimV(Z(P.H),Z(0),X(34),X(34)+60,'12');
+ dimV(Z(P.B1),Z(P.B0),X(34),X(34)+24,'7');
+ T(X(0),Z(0)+70,'가운데 5×5 = 납땜 창 · 노란 줄 = 띠 홈','m','middle');}
+
+/* ④ 측면도 (오른쪽 +X에서) k=5, 왼쪽 = 앞(−Y) */
+{const k=5,cx=860,zb=700,Z=z=>zb-z*k,Y=y=>cx+y*k;
+ T(cx,560,'④ 측면도 (오른쪽에서 본 모습)','h','middle');
+ R(Y(-34),Z(P.H),P.W*k,P.H*k);
+ R(Y(-34),Z(P.B1),P.W*k,(P.B1-P.B0)*k,'band',1,null,'var(--band)" fill-opacity=".28');
+ L(Y(-34+P.C),Z(0),Y(-34+P.C),Z(P.H),'line',.8);L(Y(34-P.C),Z(0),Y(34-P.C),Z(P.H),'line',.8);
+ R(Y(-P.HD/2),Z(P.H),P.HD*k,(P.H-P.HB)*k,'hid',1.1,'5 4');
+ PO([[Y(0),Z(P.HB)],[Y(0),Z(WZ)],[Y(-P.SIDE),Z(WZ)],[Y(-P.SIDE),Z(BM)],[Y(-34),Z(BM)]],'wire',2.4,'6 4');
+ for(const s of[-1,1])R(Y(s*P.NP-4.7),Z(P.NT),9.4*k,P.NT*k,'hid',1.1,'5 4');
+ dimH(Y(-34),Y(34),Z(0),Z(0)+34,'68 (세로 Y)',16);
+ dimV(Z(P.NT),Z(0),Y(34),Y(34)+30,'4.2 너트');
+ T(Y(-34)-6,Z(0)+4,'앞','m','end');
+ T(cx,Z(0)+70,'빨간 점선 = 전선 통로 (속)','m','middle');}
+
+svg.innerHTML=out;
+})();
+</script>
+</body>
+</html>

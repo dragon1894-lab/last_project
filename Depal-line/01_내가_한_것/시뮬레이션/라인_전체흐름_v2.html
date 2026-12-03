@@ -1,0 +1,468 @@
+<title>AA 분류 라인 시뮬레이터</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 3D line on the left, operator panel on the right, in the order an admin screen would read it. */
+:root{--bg:#eceff2;--panel:#fbfcfd;--ink:#1a2430;--muted:#566373;--rule:#d6dce3;--accent:#0f6b78;--scene:#dfe5ea;--tag:#fbfcfdee;--ok:#1b7f4b;--warn:#9a6508;--bad:#b83a2b;--rev:#6f3fb5;--wait:#7d8794;--soft:#e4f0f2;--font:"IBM Plex Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;--mono:"IBM Plex Mono",Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151a;--panel:#171e25;--ink:#e5eaef;--muted:#9aa6b3;--rule:#2b3540;--accent:#5cc0ce;--scene:#192129;--tag:#171e25ee;--ok:#55c489;--warn:#e0a84a;--bad:#ef6f60;--rev:#b590f0;--wait:#8a95a2;--soft:#17303a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151a;--panel:#171e25;--ink:#e5eaef;--muted:#9aa6b3;--rule:#2b3540;--accent:#5cc0ce;--scene:#192129;--tag:#171e25ee;--ok:#55c489;--warn:#e0a84a;--bad:#ef6f60;--rev:#b590f0;--wait:#8a95a2;--soft:#17303a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--font)}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 430px;height:100%}
+#view{position:relative;min-width:0;min-height:400px;overflow:hidden}
+#view canvas{display:block}
+.tag{position:absolute;transform:translate(-50%,-120%);background:var(--tag);color:var(--ink);border:1px solid var(--rule);border-radius:5px;padding:1px 7px;font-size:12px;font-weight:500;white-space:nowrap;pointer-events:none}
+#b-tag{position:absolute;right:12px;top:12px;flex:none;background:var(--panel);z-index:2}
+#b-tag.on{background:var(--accent)}
+#status{position:absolute;left:12px;top:12px;width:fit-content;max-width:calc(100% - 130px);background:var(--panel);border:1px solid var(--rule);padding:6px 12px;border-radius:6px;font-weight:500}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:5px}
+aside{background:var(--panel);border-left:1px solid var(--rule);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-y:auto;display:flex;flex-direction:column;gap:18px;min-width:0}
+h1{font-size:18px;font-weight:700;margin:0 0 3px;text-wrap:balance}
+h2{font-size:12.5px;font-weight:500;margin:0 0 7px;color:var(--muted);letter-spacing:.02em}
+.sub{color:var(--muted);font-size:13px;margin:0}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+button{flex:1 1 auto;padding:6px 8px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:500 13px var(--font);cursor:pointer}
+button.on{background:var(--accent);color:var(--panel)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ctl{display:flex;align-items:center;gap:10px;font-size:13px;margin-top:8px;flex-wrap:wrap}
+.ctl input[type=range]{flex:1 1 120px;accent-color:var(--accent);min-width:0}
+.ctl output{font-family:var(--mono);font-size:12.5px}
+.chk{display:flex;align-items:center;gap:6px}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.flow div{border:1px solid var(--rule);border-radius:6px;padding:5px 2px;text-align:center;font-size:11.5px;line-height:1.3;color:var(--muted)}
+.flow div.on{border-color:var(--accent);background:var(--soft);color:var(--ink);font-weight:500}
+.map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.map div{border:1.5px solid var(--rule);border-radius:5px;padding:4px 2px;text-align:center;font-size:11.5px;line-height:1.3;min-height:44px}
+.map b{display:block;font:500 12px var(--mono)}
+.s-wait{color:var(--wait);border-color:var(--wait)!important}.s-empty{color:var(--muted);border-style:dashed!important}.s-work{color:var(--accent);border-color:var(--accent)!important}.s-A{color:var(--ok);border-color:var(--ok)!important}.s-B{color:var(--warn);border-color:var(--warn)!important}.s-NG{color:var(--bad);border-color:var(--bad)!important}.s-RV{color:var(--rev);border-color:var(--rev)!important}
+.cnt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.cnt div{border:1px solid var(--rule);border-radius:6px;padding:4px 8px;font-size:12px}
+.cnt b{display:block;font:500 17px var(--mono)}
+.dev{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:13px;margin:0}
+.dev dt{color:var(--muted)}.dev dd{margin:0}
+.dev dd.work{color:var(--accent);font-weight:500}
+.tw{overflow-x:auto;border:1px solid var(--rule);border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+th,td{padding:4px 7px;border-bottom:1px solid var(--rule);text-align:left}
+th{font-weight:500;color:var(--muted);font-size:12px}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);padding:8px}
+.foot{font-size:12.5px;color:var(--muted);margin:0}
+@media (max-width:900px){html,body{height:auto}.app{grid-template-columns:minmax(0,1fr);height:auto}#view{height:60vh}aside{border-left:0;border-top:1px solid var(--rule);overflow:visible}}
+</style>
+<div class="app">
+  <div id="view"><div id="status">준비</div><button id="b-tag" class="on" type="button" aria-pressed="true">명칭 끄기</button><div class="hint">드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 이동</div></div>
+  <aside>
+    <div>
+      <h1>AA 건전지 분류 라인</h1>
+      <p class="sub">2026-11-09 흐름 기준. 벨트는 천천히 계속 흐르고 전압 측정 때 멈춰요. 위치와 전압 값은 예시이고, 칸 번호와 집는 순서는 임시예요. AGV는 미정이라 뺐어요.</p>
+    </div>
+    <div>
+      <div class="btns"><button id="b-run" class="on">일시정지</button><button id="b-reset">처음부터</button><button id="b-rand">결과 섞기</button></div>
+      <div class="btns" style="margin-top:6px"><button id="v-iso">전체</button><button id="v-arm1">로봇팔 1</button><button id="v-mid">검사·측정</button><button id="v-arm2">로봇팔 2</button></div>
+      <div class="ctl"><label for="spd">속도</label><input id="spd" type="range" min="0.5" max="3" step="0.1" value="1.2"><output id="spd-v"></output></div>
+    </div>
+    <div><h2>공정 흐름 (지금 하는 단계)</h2>
+      <div class="flow"><div id="f-load">1 퍽<br>올림</div><div id="f-cam">2 외관<br>카메라</div><div id="f-meas">3 전압<br>측정</div><div id="f-div">4 서보<br>재분류</div><div id="f-mag">5 전자석<br>분류</div><div id="f-belt">벨트<br>이동</div></div>
+    </div>
+    <div><h2>팔레트 맵 (2 × 5)</h2><div class="map" id="map"></div></div>
+    <div><h2>분류 개수</h2>
+      <div class="cnt">
+        <div class="s-A">A 등급<b id="n-A">0</b></div><div class="s-B">B 등급<b id="n-B">0</b></div><div class="s-NG">외관 불량<b id="n-NGA">0</b></div><div class="s-NG">전압 불량<b id="n-NGV">0</b></div>
+        <div class="s-RV">재분류<b id="n-RV">0</b></div><div>퍽 수거<b id="n-PK">0</b></div><div>팔레트 남음<b id="n-PL">0</b></div><div>처리 완료<b id="n-DONE">0</b></div>
+      </div>
+    </div>
+    <div><h2>장치 상태</h2><dl class="dev" id="dev"></dl></div>
+    <div><h2>검사 결과</h2>
+      <div class="tw"><table><thead><tr><th>퍽</th><th>칸</th><th>외관 검사</th><th>무부하</th><th>부하</th><th>내부저항</th><th>판정</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+    <p class="foot">임시 기준: A는 1.50V 이상·0.9Ω 이하, B는 1.30V 이상·1.5Ω 이하, 나머지는 불량. 측정 헤드를 만든 뒤 다시 정해요.</p>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const P = 170, X = {LOAD:0, CAM:P, MEAS:2 * P, DIV:3 * P, ARM2:4 * P, LAST:5 * P};
+const BELT_END = X.LAST + 70, PUCK_H = 25, BAT_TOP = 55.5, RAIL_Z = 23.5, R_LOAD = 3.3;
+const SAMPLE = {A:{o:1.614, l:1.345}, B:{o:1.446, l:1.186}, low:{o:1.232, l:1.018}, weak:{o:1.142, l:.713}};
+const gradeOf = (o, r) => o >= 1.5 && r <= .9 ? 'A' : o >= 1.3 && r <= 1.5 ? 'B' : 'NG';
+const LABEL = {A:'A', B:'B', NG:'불량', RV:'재분류'};
+
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css('--scene') || '#dfe5ea');
+const camera = new THREE.PerspectiveCamera(36, 1, 1, 8000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8090a0, .85));
+const dl = new THREE.DirectionalLight(0xffffff, .7); dl.position.set(300, 700, 500); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, .3); dl2.position.set(-400, 300, -300); scene.add(dl2);
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.55, metalness:.05}, o));
+const B = (w, h, d, m, x=0, y=0, z=0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
+const C = (r, h, m, x=0, y=0, z=0, seg=28) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); o.position.set(x, y, z); return o; };
+const mBlack = M(0x2b2f36), mFrame = M(0x9aa3ad, {metalness:.4}), mBelt = M(0x23262b, {roughness:.95}), mGreen = M(0x2f9e5b), mGreen2 = M(0x46ad6f), mWhite = M(0xf4f4f0, {roughness:.4});
+const mNi = M(0xc8ccd2, {metalness:.85, roughness:.25}), mAl = M(0xc7ccd3, {metalness:.7, roughness:.3}), mArm = M(0xe9ebec), mServo = M(0x2f6fd0), mMag = M(0x55595f, {metalness:.6}), mGold = M(0xe1b84a, {metalness:.9, roughness:.3});
+const COL = {wait:0x8a93a0, rev:0x6f3fb5, bad:0xb83a2b, A:0x1b7f4b, B:0xd39a1a};
+
+scene.add(B(1700, 6, 1100, M(0xcfd5dd, {roughness:.95}), 300, -73, 0));
+scene.add(B(BELT_END + 80, 70, 70, mFrame, (BELT_END - 80) / 2, -36, 0));
+scene.add(B(BELT_END + 80, 2, 60, mBelt, (BELT_END - 80) / 2, -1, 0));
+scene.add(B(X.DIV - 30 + 80, 22, 5, mBlack, (X.DIV - 30 - 80) / 2, 14, -RAIL_Z));
+scene.add(B(BELT_END - (X.DIV + 30), 22, 5, mBlack, (BELT_END + X.DIV + 30) / 2, 14, -RAIL_Z));
+scene.add(B(BELT_END + 80, 22, 5, mBlack, (BELT_END - 80) / 2, 14, RAIL_Z));
+const chute = B(46, 3, 90, M(0x3a3f47), X.DIV, -16, -RAIL_Z - 46); chute.rotation.x = -.35; scene.add(chute);
+function openBox(w, h, d, color, x, y, z){
+  const g = new THREE.Group(), m = M(color, {transparent:true, opacity:.85});
+  g.add(B(w, 3, d, m)); g.add(B(w, h, 3, m, 0, h / 2, d / 2)); g.add(B(w, h, 3, m, 0, h / 2, -d / 2));
+  g.add(B(3, h, d, m, w / 2, h / 2, 0)); g.add(B(3, h, d, m, -w / 2, h / 2, 0));
+  g.position.set(x, y, z); scene.add(g); return g;
+}
+const binRV = openBox(70, 40, 70, 0x6f3fb5, X.DIV, -70, -RAIL_Z - 110);
+const binPK = openBox(90, 50, 90, 0x6b7380, BELT_END + 55, -70, 0);
+const binA = openBox(70, 35, 70, 0x1b7f4b, X.ARM2 - 135, -70, 225);
+const binB = openBox(70, 35, 70, 0xd39a1a, X.ARM2 - 45, -70, 250);
+const binNGA = openBox(70, 35, 70, 0xb83a2b, X.ARM2 + 45, -70, 250);
+const binNGV = openBox(70, 35, 70, 0xd9694f, X.ARM2 + 135, -70, 225);
+
+// TCRT5000: two sensors only, at the measuring and arm 2 stations.
+const sensors = [X.MEAS, X.ARM2].map(x => { scene.add(B(10, 8, 6, M(0x1e5aa8), x, 12, RAIL_Z + 6)); const led = C(1.6, 2, M(0x333333, {emissive:0x000000}), x + 3, 17, RAIL_Z + 6); scene.add(led); return {x, led}; });
+
+const pusher = new THREE.Group(); pusher.position.set(X.DIV - 34, 14, RAIL_Z + 14); scene.add(pusher);
+scene.add(B(12, 23, 23, mServo, X.DIV - 34, 14, RAIL_Z + 20));
+pusher.add(B(70, 10, 4, M(0xf08a3c), 35, 0, 0));
+
+// Overhead pallet camera, still being tested: finds the puck position before arm 1 moves.
+scene.add(B(6, 190, 6, mFrame, -175, 70, -300)); scene.add(B(170, 5, 5, mFrame, -92, 165, -300)); scene.add(B(18, 12, 16, M(0x111418), 0, 159, -300));
+const palBeam = new THREE.Mesh(new THREE.ConeGeometry(115, 150, 24, 1, true), new THREE.MeshBasicMaterial({color:0x5cc0ce, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false})); palBeam.position.set(0, 79, -300); scene.add(palBeam);
+
+// Appearance booth: fixed cameras above, in front of and behind the puck.
+const mBooth = M(0x46525e, {transparent:true, opacity:.28, side:THREE.DoubleSide}), mCam = M(0x111418);
+scene.add(B(110, 130, 2, mBooth, X.CAM, 63, 60)); scene.add(B(110, 130, 2, mBooth, X.CAM, 63, -60)); scene.add(B(110, 2, 120, mBooth, X.CAM, 128, 0));
+for (const sx of [-55, 55]) for (const sz of [-60, 60]) scene.add(B(3, 130, 3, mFrame, X.CAM + sx, 63, sz));
+// End walls close the booth, leaving only an opening for the puck and battery (52 wide, 65 high above the belt).
+for (const sx of [-55, 55]){
+  scene.add(B(2, 130, 34, mBooth, X.CAM + sx, 63, 43)); scene.add(B(2, 130, 34, mBooth, X.CAM + sx, 63, -43));
+  scene.add(B(2, 63, 52, mBooth, X.CAM + sx, 96.5, 0));
+}
+scene.add(B(16, 12, 18, mCam, X.CAM, 122, 0)); scene.add(B(18, 14, 12, mCam, X.CAM, 42, 54)); scene.add(B(18, 14, 12, mCam, X.CAM, 42, -54));
+const beam = () => new THREE.MeshBasicMaterial({color:0x5cc0ce, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false});
+const bTop = new THREE.Mesh(new THREE.ConeGeometry(30, 55, 20, 1, true), beam()); bTop.position.set(X.CAM, 89, 0); scene.add(bTop);
+const bFront = new THREE.Mesh(new THREE.ConeGeometry(26, 44, 20, 1, true), beam()); bFront.rotation.x = Math.PI / 2; bFront.position.set(X.CAM, 38, 26); scene.add(bFront);
+const bBack = new THREE.Mesh(new THREE.ConeGeometry(26, 44, 20, 1, true), beam()); bBack.rotation.x = -Math.PI / 2; bBack.position.set(X.CAM, 38, -26); scene.add(bBack);
+const beams = on => [bTop, bFront, bBack].forEach(b => { b.material.opacity = on ? .22 : 0; });
+
+// Measuring station: 25 mm cylinder run end to end, pogo 2-pin head.
+scene.add(B(20, 290, 20, mAl, X.MEAS, 75, -60));
+scene.add(B(20, 20, 80, mAl, X.MEAS, 212, -30));
+scene.add(B(20, 40, 17, mAl, X.MEAS, 170, 0));
+const HEAD_UP = 84, STROKE = 25;
+const head = new THREE.Group(); head.position.set(X.MEAS, HEAD_UP, 0); scene.add(head);
+head.add(B(20, 33, 20, M(0x22262c), 0, 16.5, 0));
+head.add(B(5.3, 2.5, 2.5, mBlack, 0, -1.2, 0));
+head.add(C(.6, 3.2, mGold, -1.27, -3.6, 0, 10)); head.add(C(.6, 3.2, mGold, 1.27, -3.6, 0, 10));
+const rod = C(3, 1, M(0x8d939b, {metalness:.6}), X.MEAS, 0, 0, 12); scene.add(rod);
+const loadLed = C(2.5, 2, M(0x333333, {emissive:0x000000}), X.MEAS + 14, 190, 0); scene.add(loadLed);
+
+// Pallet and stepped puck (bottom 40 wide, top 32 wide on the gripped faces).
+const PAL = {x:0, z:-300};
+scene.add(B(320, 8, 150, mGreen, PAL.x, -4, PAL.z));
+scene.add(B(330, 66, 160, mFrame, PAL.x, -41, PAL.z));
+const cellPos = []; for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) cellPos.push(V(PAL.x - 120 + c * 60, 0, PAL.z - 30 + r * 60));
+const CELL_NAME = i => String(i + 1);
+function makePuck(kind, i){
+  const g = new THREE.Group();
+  g.add(B(40, 10, 40, mGreen, 0, 5, 0)); g.add(B(32, 15, 40, mGreen2, 0, 17.5, 0));
+  g.add(B(8, 10, .6, mNi, 0, 5, 20.2)); g.add(B(8, 10, .6, mNi, 0, 5, -20.2));
+  const bat = new THREE.Group(); g.add(bat); bat.position.y = 5;
+  bat.add(C(7.25, 49, mWhite, 0, 26, 0, 32));
+  if (kind === 'rev'){ bat.add(C(2.75, 1.5, mNi, 0, 51.2, 0, 16)); bat.add(C(6.6, .4, mNi, 0, .4, 0, 24)); }
+  else { bat.add(C(6.6, .4, mNi, 0, 50.7, 0, 24)); bat.add(C(2.75, 1.5, mNi, 0, .75, 0, 16)); }
+  if (kind === 'def') bat.add(C(7.4, 9, M(0x2b2b2b), 0, 32, 0, 32));
+  const mark = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 2, 20), M(COL.wait)); mark.position.set(11, PUCK_H + 1, 14); g.add(mark);
+  return {g, bat, mark, kind, cell:i, id:'P' + String(i + 1).padStart(2, '0'), hasBat:true, x:0, row:null};
+}
+const PUCK_COUNT = 8, BASE = ['A', 'A', 'B', 'def', 'A', 'rev', 'low', 'weak'];
+let kinds = BASE.slice(), palPucks = [], belt = [], cellState = [];
+const setMark = (p, key) => p.mark.material.color.setHex(COL[key]);
+
+class Arm {
+  constructor(base, H0, L1, L2, L3, tool, mat){
+    Object.assign(this, {base, H0, L1, L2, L3, tool});
+    this.g = new THREE.Group(); this.g.position.copy(base); scene.add(this.g);
+    this.g.add(C(42, 20, tool === 'grip' ? M(0x9ca3aa) : mBlack, 0, 10, 0, 32)); this.turret = C(24, H0 - 20, mat, 0, 20 + (H0 - 20) / 2, 0); this.g.add(this.turret);
+    const cyl = r => { const m = C(r, 1, mat, 0, 0, 0, 16); this.g.add(m); return m; };
+    this.l1 = cyl(9); this.l2 = cyl(8); this.l3 = cyl(6);
+    this.j = [0, 1, 2].map(() => { const s = new THREE.Mesh(new THREE.SphereGeometry(11, 16, 12), mBlack); this.g.add(s); return s; });
+    this.toolG = new THREE.Group(); this.g.add(this.toolG);
+    if (tool === 'grip'){
+      this.toolG.add(B(66, 8, 20, mBlack, 0, 4, 0));
+      this.jaws = [B(5, 48, 14, M(0x2f6fd0)), B(5, 48, 14, M(0x2f6fd0))]; this.jaws.forEach(jw => this.toolG.add(jw));
+    } else {
+      this.toolG.add(C(10, 15, mMag, 0, 7.5, 0));
+      this.magGlow = C(10.5, 2, new THREE.MeshBasicMaterial({color:0xff5533, transparent:true, opacity:0}), 0, 1, 0); this.toolG.add(this.magGlow);
+    }
+    this.cur = {x:base.x, y:180, z:base.z + 60, open:45}; this.home = Object.assign({}, this.cur);
+    this.q = []; this.seg = null; this.held = null; this.heldOff = 0;
+  }
+  ik(wx, wy, wz){
+    const x = wx - this.base.x, z = wz - this.base.z, r = Math.hypot(x, z), phi = Math.atan2(z, x);
+    const dz = wy + this.L3 - this.H0, d0 = Math.hypot(r, dz), d = Math.min(d0, this.L1 + this.L2 - 1), k = d / (d0 || 1);
+    const t1 = Math.atan2(dz, r) + Math.acos(Math.min(1, (this.L1 ** 2 + d * d - this.L2 ** 2) / (2 * this.L1 * d)));
+    const w3 = (pr, py) => V(pr * Math.cos(phi), py, pr * Math.sin(phi));
+    return {phi, S:V(0, this.H0, 0), E:w3(this.L1 * Math.cos(t1), this.H0 + this.L1 * Math.sin(t1)), W:w3(r * k, this.H0 + dz * k)};
+  }
+  pose(){
+    const s = this.ik(this.cur.x, this.cur.y, this.cur.z), link = (m, a, b) => { const d = b.clone().sub(a); m.position.copy(a).add(b).multiplyScalar(.5); m.scale.set(1, Math.max(d.length(), .1), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); };
+    this.turret.rotation.y = -s.phi;
+    this.j[0].position.copy(s.S); this.j[1].position.copy(s.E); this.j[2].position.copy(s.W);
+    link(this.l1, s.S, s.E); link(this.l2, s.E, s.W);
+    const tp = V(s.W.x, s.W.y - this.L3, s.W.z); link(this.l3, s.W, tp);
+    this.toolG.position.copy(tp);
+    if (this.jaws){ const o = this.cur.open / 2 + 2.5; this.jaws[0].position.set(o, -24, 0); this.jaws[1].position.set(-o, -24, 0); }
+    if (this.held) this.held.position.set(this.cur.x, this.cur.y - this.heldOff, this.cur.z);
+  }
+  run(seq){ this.q.push(...seq); }
+  get busy(){ return !!this.seg || this.q.length > 0; }
+  update(dt, speed){
+    if (!this.seg && this.q.length){ const s = this.q.shift(); if (s.fn && !s.to){ s.fn(); return; } const f = Object.assign({}, this.cur); const dist = Math.hypot(s.to.x - f.x, s.to.y - f.y, s.to.z - f.z); this.seg = Object.assign({}, s, {from:f, t:0, T:(s.T || Math.max(.25, dist / 260))}); }
+    if (!this.seg) return;
+    this.seg.t += dt * speed; const k = Math.min(1, this.seg.t / this.seg.T), e = k * k * (3 - 2 * k);
+    const a = this.seg.from, b = this.seg.to, bx = this.base.x, bz = this.base.z;
+    const A = {a:Math.atan2(a.z - bz, a.x - bx), r:Math.hypot(a.x - bx, a.z - bz)}, Bb = {a:Math.atan2(b.z - bz, b.x - bx), r:Math.hypot(b.x - bx, b.z - bz)};
+    let da = Bb.a - A.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const ang = A.a + da * e, rr = A.r + (Bb.r - A.r) * e;
+    this.cur.x = bx + rr * Math.cos(ang); this.cur.z = bz + rr * Math.sin(ang); this.cur.y = a.y + (b.y - a.y) * e;
+    if (b.open !== undefined) this.cur.open = a.open + (b.open - a.open) * e;
+    if (k >= 1){ const s = this.seg; this.seg = null; if (s.fn) s.fn(); }
+  }
+}
+const arm1 = new Arm(V(0, 0, -150), 90, 150, 150, 60, 'grip', mArm);
+const arm2 = new Arm(V(X.ARM2, 0, 140), 80, 125, 125, 50, 'mag', M(0xf2c14e));
+
+// ---------- Panel ----------
+const DEVS = [['pal', '팔레트 카메라 (검토 중)'], ['arm1', '로봇팔 1 (myCobot 280-PI)'], ['cam', '외관 카메라 3대'], ['belt', '컨베이어'], ['head', '측정 헤드'], ['div', '재분류 서보'], ['arm2', '로봇팔 2 (MYLOOP + 전자석)']];
+$('dev').innerHTML = DEVS.map(([k, t]) => `<dt>${t}</dt><dd id="d-${k}">대기</dd>`).join('');
+const dev = (k, text, work=true) => { const e = $('d-' + k); e.textContent = text; e.classList.toggle('work', work); };
+const flow = id => ['load', 'cam', 'div', 'meas', 'mag', 'belt'].forEach(n => $('f-' + n).classList.toggle('on', id.includes(n)));
+function drawMap(){
+  $('map').innerHTML = cellPos.map((_, i) => {
+    const s = cellState[i];
+    return `<div class="s-${s.cls}"><b>${CELL_NAME(i)}</b>${s.text}</div>`;
+  }).join('');
+}
+const setCell = (p, cls, text) => { cellState[p.cell] = {cls, text}; drawMap(); };
+function addRow(p, first){
+  if ($('rows').querySelector('.empty')) $('rows').innerHTML = '';
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="n">${p.id}</td><td class="n">${CELL_NAME(p.cell)}</td><td>${first}</td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td>대기</td>`;
+  $('rows').prepend(tr); p.row = tr;
+}
+function setRow(p, o, l, r, verdict, cls){
+  const c = p.row.children;
+  if (o !== null){ c[3].textContent = o.toFixed(3) + 'V'; c[4].textContent = l.toFixed(3) + 'V'; c[5].textContent = r.toFixed(2) + 'Ω'; }
+  c[6].textContent = verdict; c[6].className = 's-' + cls; c[6].style.fontWeight = '500';
+}
+function showCounts(){ for (const k of ['A', 'B', 'NGA', 'NGV', 'RV', 'PK']) $('n-' + k).textContent = cnt[k]; $('n-PL').textContent = palPucks.length; $('n-DONE').textContent = cnt.A + cnt.B + cnt.NGA + cnt.NGV + cnt.RV; }
+const status = t => { $('status').textContent = t; };
+
+// ---------- Sequence: belt runs slowly and stops for measuring and for a magnet pick ----------
+let speed = 1.2, running = true, cnt = {A:0, B:0, NGA:0, NGV:0, RV:0, PK:0}, divTask = null, measTask = null, armHold = null, done = false, beltMoving = false;
+const SAFE1 = 150, GRIP_H = BAT_TOP + 3, BELT_V = 55;
+const setText = (k, text, work=true) => { const e = $('d-' + k); if (e.textContent !== text) dev(k, text, work); };
+function reset(){
+  [...palPucks, ...belt].forEach(p => scene.remove(p.g)); palPucks = []; belt = [];
+  scene.children.filter(o => o.userData.loose).forEach(o => scene.remove(o));
+  cellState = cellPos.map(() => ({cls:'empty', text:'빈 칸'}));
+  for (let i = 0; i < PUCK_COUNT; i++){ const p = makePuck(kinds[i], i); p.g.position.copy(cellPos[i]); p.g.userData.loose = true; scene.add(p.g); palPucks.push(p); cellState[i] = {cls:'wait', text:'대기'}; }
+  cnt = {A:0, B:0, NGA:0, NGV:0, RV:0, PK:0}; Object.assign(arm1.cur, arm1.home); Object.assign(arm2.cur, arm2.home);
+  arm1.q = []; arm2.q = []; arm1.seg = arm2.seg = null; arm1.held = arm2.held = null;
+  divTask = measTask = armHold = null; done = false; beams(false); palBeam.material.opacity = 0; head.position.y = HEAD_UP; pusher.rotation.y = 0;
+  $('rows').innerHTML = '<tr><td class="empty" colspan="7">퍽이 외관 검사를 지나면 여기에 쌓여요</td></tr>';
+  DEVS.forEach(([k]) => dev(k, '대기', false));
+  drawMap(); showCounts();
+}
+function startLoad(){
+  const p = palPucks[0], c = p.g.position.clone();
+  setCell(p, 'work', '좌표 확인');
+  arm1.run([
+    {fn:() => { palBeam.material.opacity = .14; dev('pal', `칸 ${CELL_NAME(p.cell)} 좌표 확인`); }},
+    {to:arm1.home, T:.6, fn:() => { palBeam.material.opacity = 0; dev('pal', '대기', false); dev('arm1', `${p.id} 집으러 이동`); }},
+    {to:{x:c.x, y:SAFE1 + 60, z:c.z, open:45}},
+    {to:{x:c.x, y:GRIP_H, z:c.z}},
+    {to:{x:c.x, y:GRIP_H, z:c.z, open:32}, T:.3, fn:() => { palPucks.shift(); arm1.held = p.g; arm1.heldOff = GRIP_H; showCounts(); dev('arm1', `${p.id} 옮기는 중`); setCell(p, 'work', '이동'); }},
+    {to:{x:c.x, y:SAFE1, z:c.z}},
+    {to:{x:X.LOAD, y:SAFE1, z:0}},
+    {to:{x:X.LOAD, y:GRIP_H, z:0}},
+    {to:{x:X.LOAD, y:GRIP_H, z:0, open:45}, T:.3, fn:() => { arm1.held = null; p.g.position.set(X.LOAD, 0, 0); p.x = X.LOAD; belt.push(p); setCell(p, 'work', '벨트'); }},
+    {to:arm1.home, fn:() => dev('arm1', '대기', false)},
+  ]);
+}
+function judge(p){
+  p.seen = true;
+  if (p.kind === 'rev'){ setMark(p, 'rev'); addRow(p, '극성 반대'); setRow(p, null, null, null, '재분류 예정', 'RV'); }
+  else if (p.kind === 'def'){ setMark(p, 'bad'); addRow(p, '외관 불량'); setRow(p, null, null, null, '불량 (외관)', 'NG'); p.grade = 'NG'; p.ng = 'NGA'; }
+  else addRow(p, '정상');
+}
+function startPick(pa){
+  const grade = pa.grade || 'NG', key = grade === 'NG' ? pa.ng : grade, bin = {A:binA, B:binB, NGA:binNGA, NGV:binNGV}[key], name = {A:'A', B:'B', NGA:'외관 불량', NGV:'전압 불량'}[key], bp = bin.position, MAG_H = BAT_TOP + 1;
+  armHold = pa; dev('arm2', `${pa.id} 전자석 ON`);
+  let batObj = null;
+  arm2.run([
+    {to:{x:X.ARM2, y:150, z:0}},
+    {to:{x:X.ARM2, y:MAG_H, z:0}},
+    {to:{x:X.ARM2, y:MAG_H, z:0}, T:.25, fn:() => {
+      arm2.magGlow.material.opacity = .9; batObj = pa.bat; pa.g.remove(batObj); scene.add(batObj); batObj.userData.loose = true; pa.hasBat = false;
+      arm2.held = batObj; arm2.heldOff = 50.7;
+    }},
+    {to:{x:X.ARM2, y:150, z:0}, fn:() => { armHold = null; dev('arm2', `${name}함으로 이동`); }},
+    {to:{x:bp.x, y:150, z:bp.z}},
+    {to:{x:bp.x, y:bp.y + 80, z:bp.z}},
+    {to:{x:bp.x, y:bp.y + 80, z:bp.z}, T:.2, fn:() => { arm2.magGlow.material.color.setHex(0x55aaff); dev('arm2', '역전류 펄스, 놓기'); }},
+    {to:{x:bp.x, y:bp.y + 80, z:bp.z}, T:.15, fn:() => {
+      arm2.magGlow.material.opacity = 0; arm2.magGlow.material.color.setHex(0xff5533); arm2.held = null;
+      batObj.position.set(bp.x + (Math.random() - .5) * 30, bp.y + 3, bp.z + (Math.random() - .5) * 30); batObj.rotation.z = Math.PI / 2;
+      cnt[key]++; showCounts(); setCell(pa, grade, name);
+    }},
+    {to:arm2.home, fn:() => dev('arm2', '대기', false)},
+  ]);
+}
+function stepTasks(dt){
+  if (divTask){
+    divTask.t += dt * speed; const t = divTask.t, p = divTask.p;
+    pusher.rotation.y = Math.min(1, t / .5) * (t < 1.1 ? 1 : Math.max(0, 1 - (t - 1.1) / .4));
+    if (t > .2 && t < 1.2){ const k = Math.min(1, (t - .2) / .8); p.g.position.z = -k * 75; p.g.position.y = -k * 26; }
+    if (t > 1.2 && !divTask.done){ divTask.done = true; p.g.position.set(X.DIV, -66, -RAIL_Z - 110); cnt.RV++; showCounts(); setRow(p, null, null, null, '재분류', 'RV'); setCell(p, 'RV', '재분류'); }
+    if (t > 1.6){ pusher.rotation.y = 0; divTask = null; dev('div', '대기', false); }
+  }
+  if (measTask){
+    measTask.t += dt * speed; const t = measTask.t, down = t < .5 ? t / .5 : t < 1.5 ? 1 : Math.max(0, 1 - (t - 1.5) / .5), p = measTask.p;
+    head.position.y = HEAD_UP - STROKE * down;
+    if (t < .5) setText('head', `${p.id} 헤드 내림`);
+    else if (t < .9) setText('head', '무부하 전압 측정');
+    else if (t < 1.3){ setText('head', '부하 켬, 전압 측정'); loadLed.material.emissive.setHex(0xff8a33); }
+    else { loadLed.material.emissive.setHex(0x000000); setText('head', t < 1.5 ? '부하 끔' : '헤드 올림'); }
+    if (t > 1.3 && !measTask.done){
+      measTask.done = true; const d = SAMPLE[p.kind], r = (d.o - d.l) / (d.l / R_LOAD), g = gradeOf(d.o, r); p.grade = g; if (g === 'NG') p.ng = 'NGV';
+      setMark(p, g === 'NG' ? 'bad' : g); setRow(p, d.o, d.l, r, g === 'NG' ? '불량 (전압)' : LABEL[g], g);
+    }
+    if (t > 2){ head.position.y = HEAD_UP; measTask = null; dev('head', '대기', false); }
+  }
+  rod.scale.y = 160 - head.position.y - 33; rod.position.y = (160 + head.position.y + 33) / 2;
+}
+const needMeas = p => p.seen && !p.measured && p.kind !== 'def' && p.kind !== 'rev';
+function step(dt){
+  if (!running) return;
+  arm1.update(dt, speed); arm2.update(dt, speed); stepTasks(dt);
+  if (!arm1.busy && palPucks.length && belt.every(p => p.x > 110)) startLoad();
+  let halt = !!(measTask || armHold), why = measTask ? `측정: ${measTask.p.id}` : armHold ? `로봇팔 2: ${armHold.id}` : '';
+  if (!halt) for (const p of belt){
+    if (needMeas(p) && p.x >= X.MEAS){ p.x = X.MEAS; p.g.position.x = p.x; p.measured = true; measTask = {p, t:0}; halt = true; why = `측정: ${p.id}`; break; }
+    if (p.hasBat && p.x >= X.ARM2){ if (arm2.busy){ halt = true; why = '로봇팔 2 대기'; break; } p.x = X.ARM2; p.g.position.x = p.x; startPick(p); halt = true; why = `로봇팔 2: ${p.id}`; break; }
+    if (p.kind === 'rev' && !p.div && p.x >= X.DIV && divTask){ halt = true; why = '재분류 대기'; break; }
+  }
+  beltMoving = !halt && belt.length > 0;
+  if (beltMoving){
+    for (const p of belt.slice()){
+      p.x += BELT_V * dt * speed; p.g.position.x = p.x;
+      if (!p.seen && p.x >= X.CAM) judge(p);
+      if (p.kind === 'rev' && !p.div && p.x >= X.DIV){ p.div = true; p.g.position.x = X.DIV; divTask = {p, t:0}; dev('div', `${p.id} 쳐내는 중`); belt.splice(belt.indexOf(p), 1); continue; }
+      if (p.x > BELT_END) p.g.position.y = Math.max(-62, -(p.x - BELT_END) * 1.2);
+      if (p.x > BELT_END + 55){ p.g.position.set(BELT_END + 55 + (Math.random() - .5) * 30, -66, (Math.random() - .5) * 30); cnt.PK++; showCounts(); belt.splice(belt.indexOf(p), 1); }
+    }
+  }
+  const inBooth = belt.find(p => Math.abs(p.x - X.CAM) < 45);
+  beams(!!inBooth);
+  setText('cam', inBooth ? `${inBooth.id} 촬영, YOLO 판정` : '대기', !!inBooth);
+  setText('belt', beltMoving ? '천천히 이동' : belt.length ? `정지 (${why})` : '대기', beltMoving);
+  flow([arm1.busy && 'load', inBooth && 'cam', measTask && 'meas', divTask && 'div', arm2.busy && 'mag', beltMoving && 'belt'].filter(Boolean));
+  sensors.forEach(s => { const on = belt.some(p => Math.abs(p.x - s.x) < 14); s.led.material.emissive.setHex(on ? 0x33ff66 : 0x000000); });
+  if (!palPucks.length && !belt.length && !arm1.busy && !arm2.busy && !divTask && !measTask){
+    if (!done){ done = true; status(`완료: A ${cnt.A} · B ${cnt.B} · 외관 불량 ${cnt.NGA} · 전압 불량 ${cnt.NGV} · 재분류 ${cnt.RV} · 퍽 수거 ${cnt.PK}`); }
+  } else status(beltMoving ? '벨트 천천히 이동 중' + (inBooth ? ` · 외관 검사: ${inBooth.id}` : '') : `벨트 정지 · ${why || '대기'}`);
+}
+const v = V(0, 0, 0);
+// Name tags, most important first. Tags that would overlap a more important one wait until the view zooms in.
+const firstPuck = () => { const p = belt[0] || palPucks[0]; return p ? p.g.position.clone().add(V(0, 72, 0)) : null; };
+const tags = [
+  ['1 올리는 자리', () => V(X.LOAD, 70, 45)],
+  ['2 외관 부스', () => V(X.CAM, 150, 0)],
+  ['3 전압 측정', () => V(X.MEAS, 240, -30)],
+  ['4 재분류함', () => V(X.DIV, -10, -RAIL_Z - 110)],
+  ['로봇팔 1', () => V(0, 125, -150)],
+  ['5 로봇팔 2', () => V(X.ARM2, 110, 150)],
+  ['팔레트', () => V(PAL.x + 190, 10, PAL.z)],
+  ['A함', () => binA.position.clone().add(V(0, 45, 0))],
+  ['B함', () => binB.position.clone().add(V(0, 0, 55))],
+  ['외관 불량함', () => binNGA.position.clone().add(V(0, 0, 55))],
+  ['전압 불량함', () => binNGV.position.clone().add(V(0, 45, 0))],
+  ['퍽 수거함', () => binPK.position.clone().add(V(0, 60, 0))],
+  ['컨베이어 벨트', () => V(X.ARM2 + 110, -25, 42)],
+  ['퍽 + 건전지', firstPuck],
+  ['집게', () => V(arm1.cur.x + 38, arm1.cur.y - 18, arm1.cur.z)],
+  ['전자석', () => V(arm2.cur.x + 24, arm2.cur.y + 8, arm2.cur.z)],
+  ['가이드 레일', () => V(X.CAM + 85, 28, RAIL_Z + 2)],
+  ['위 카메라', () => V(X.CAM, 134, 0)],
+  ['퍽 통과 구멍', () => V(X.CAM - 72, 62, 0)],
+  ['앞 카메라', () => V(X.CAM, 54, 62)],
+  ['뒤 카메라', () => V(X.CAM, 54, -62)],
+  ['실린더 25mm', () => V(X.MEAS + 30, 180, 0)],
+  ['측정 헤드', () => V(X.MEAS + 28, head.position.y + 25, 0)],
+  ['포고 2핀', () => V(X.MEAS - 26, head.position.y, 0)],
+  ['기둥', () => V(X.MEAS, 110, -72)],
+  ['재분류 서보', () => V(X.DIV - 34, 32, RAIL_Z + 26)],
+  ['측정 도착 센서', () => V(X.MEAS, 24, RAIL_Z + 34)],
+  ['분류 도착 센서', () => V(X.ARM2 + 14, 24, RAIL_Z + 34)],
+  ['팔레트 카메라 (검토 중)', () => V(PAL.x, 185, PAL.z)],
+].map(([t, f]) => { const el = document.createElement('div'); el.className = 'tag'; el.textContent = t; view.appendChild(el); return {el, f, w:el.offsetWidth, h:el.offsetHeight}; });
+let tagsOn = true, tagFrame = 0;
+$('b-tag').onclick = () => { tagsOn = !tagsOn; $('b-tag').classList.toggle('on', tagsOn); $('b-tag').setAttribute('aria-pressed', tagsOn); $('b-tag').textContent = tagsOn ? '명칭 끄기' : '명칭 켜기'; tagFrame = 0; };
+function updateTags(){
+  const w = view.clientWidth, h = view.clientHeight, placed = [], check = tagFrame++ % 6 === 0;
+  tags.forEach(t => {
+    const pos = tagsOn && t.f();
+    if (!pos){ t.el.hidden = true; return; }
+    v.copy(pos).project(camera);
+    const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+    t.el.style.left = x + 'px'; t.el.style.top = y + 'px';
+    if (check){
+      if (!t.w){ t.el.hidden = false; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+      const r = {l:x - t.w / 2, r:x + t.w / 2, t:y - t.h * 1.2, b:y - t.h * .2};
+      const hit = v.z >= 1 || placed.some(q => r.l < q.r + 2 && r.r > q.l - 2 && r.t < q.b + 1 && r.b > q.t - 1);
+      t.el.hidden = hit; if (!hit) placed.push(r);
+    }
+  });
+}
+$('b-run').onclick = () => { running = !running; $('b-run').classList.toggle('on', running); $('b-run').textContent = running ? '일시정지' : '재생'; };
+$('b-reset').onclick = () => reset();
+$('b-rand').onclick = () => { const pool = ['A', 'A', 'A', 'B', 'B', 'def', 'rev', 'low', 'weak']; kinds = Array.from({length:PUCK_COUNT}, () => pool[Math.floor(Math.random() * pool.length)]); reset(); };
+$('spd').addEventListener('input', e => { speed = +e.target.value; $('spd-v').textContent = '× ' + speed.toFixed(1); }); $('spd').dispatchEvent(new Event('input'));
+function setView(pos, tgt){ camera.position.copy(pos); controls.target.copy(tgt); controls.update(); }
+const isoView = () => { const k = view.clientWidth / view.clientHeight < 1.3 ? 1.75 : 1; setView(V(410 + 50 * k, 860 * k, 1120 * k), V(410, 0, 0)); };
+$('v-iso').onclick = isoView;
+$('v-arm1').onclick = () => setView(V(300, 330, 300), V(60, 40, -110));
+$('v-mid').onclick = () => setView(V(X.MEAS, 320, 560), V(X.MEAS, 40, -20));
+$('v-arm2').onclick = () => setView(V(X.ARM2 + 300, 330, 520), V(X.ARM2, 20, 120));
+isoView();
+function resize(){ const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+reset();
+
+let last = performance.now();
+(function loop(now){
+  now = now || performance.now(); const dt = Math.min(.05, (now - last) / 1000); last = now;
+  step(dt); arm1.pose(); arm2.pose(); controls.update(); renderer.render(scene, camera);
+  updateTags();
+  requestAnimationFrame(loop);
+})();
+})();
+</script>

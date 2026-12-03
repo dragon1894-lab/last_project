@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="520" viewBox="0 0 680 520" font-family="Malgun Gothic, sans-serif">
+<rect width="680" height="520" fill="#ffffff"/>
+<style>.h{font-size:15px;font-weight:bold;fill:#2c2c2a}.t{font-size:12px;fill:#444441}</style>
+<text class="h" x="30" y="28">① + 극을 옆면으로 끌어내기 (퍽 안)</text>
+<rect x="60" y="60" width="50" height="120" fill="#B4B2A9"/><rect x="160" y="60" width="50" height="120" fill="#B4B2A9"/><rect x="110" y="165" width="50" height="15" fill="#B4B2A9"/>
+<rect x="112" y="159" width="46" height="6" fill="#BA7517"/>
+<rect x="114" y="50" width="42" height="104" rx="4" fill="#203f8c"/><rect x="128" y="154" width="14" height="5" fill="#888780"/>
+<path d="M158 162 L190 162 L190 120 L210 120" fill="none" stroke="#E24B4A" stroke-width="2.5"/>
+<rect x="210" y="100" width="6" height="40" fill="#BA7517"/>
+<text class="t" x="236" y="80">건전지 + 꼭지가 바닥 구리에 닿음</text>
+<text class="t" x="236" y="104">구리 → 빨간 전선 → 옆면 구리 패드</text>
+<text class="t" x="236" y="128">그래서 옆면 패드 = + 극</text>
+<text class="t" x="236" y="152">(멀티탭 연장선처럼 꺼내 놓은 것)</text>
+<text class="h" x="30" y="222">② 측정 위치에 멈추면 레일 스프링이 닿음</text>
+<rect x="60" y="250" width="100" height="70" rx="6" fill="#B4B2A9"/><rect x="160" y="265" width="6" height="40" fill="#BA7517"/>
+<text class="t" x="110" y="290" text-anchor="middle">퍽</text>
+<rect x="240" y="245" width="10" height="80" fill="#5F5E5A"/>
+<polyline points="240,285 228,277 216,293 204,277 192,293 168,285" fill="none" stroke="#BA7517" stroke-width="2.5"/>
+<path d="M250 285 L300 285" fill="none" stroke="#E24B4A" stroke-width="2.5"/>
+<rect x="300" y="265" width="110" height="40" rx="6" fill="#EEEDFE" stroke="#534AB7"/><text class="t" x="355" y="289" text-anchor="middle">아두이노 A0</text>
+<text class="t" x="430" y="270">움직일 땐 떨어져 있고</text>
+<text class="t" x="430" y="292">멈추면 스프링이 눌리며 닿음</text>
+<text class="t" x="430" y="314">(− 극은 위 핀 → GND)</text>
+<text class="h" x="30" y="366">③ 부하를 1초 걸고 재기 (일 시켜 보기)</text>
+<rect x="60" y="400" width="40" height="80" rx="4" fill="#203f8c"/><text class="t" x="80" y="500" text-anchor="middle">건전지</text>
+<path d="M100 410 L200 410" stroke="#E24B4A" stroke-width="2.5" fill="none"/>
+<path d="M100 470 L200 470" stroke="#378ADD" stroke-width="2.5" fill="none"/>
+<rect x="200" y="395" width="90" height="30" rx="5" fill="#FAECE7" stroke="#993C1D"/><text class="t" x="245" y="414" text-anchor="middle">10Ω 저항</text>
+<rect x="200" y="455" width="90" height="30" rx="5" fill="#F1EFE8" stroke="#5F5E5A"/><text class="t" x="245" y="474" text-anchor="middle">MOSFET 스위치</text>
+<path d="M290 410 L310 410 L310 470 L290 470" fill="none" stroke="#5F5E5A" stroke-width="1.5"/>
+<text class="t" x="330" y="404">스위치 OFF: 쉬는 상태 → 다 쓴 것도 1.4V처럼 보임</text>
+<text class="t" x="330" y="432">스위치 ON 1초: 약 150mA 흘림</text>
+<text class="t" x="330" y="456">→ 새것 1.5V 유지 / 다 쓴 것은 1.1V로 뚝</text>
+<text class="t" x="330" y="480">측정 후 OFF (건전지 아낌)</text>
+</svg>

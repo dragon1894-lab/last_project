@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>분류 라인 전체 흐름</title>
+<style>
+/* 레이아웃: 왼쪽 3D, 오른쪽 조절판·흐름·집계 */
+:root{--bg:#eef1f5;--panel:#ffffff;--ink:#16202b;--muted:#5b6777;--rule:#d9dee6;--accent:#1b5fd1;--scene:#e4e9f0;--tag:#ffffffee;--ok:#1f8a4c;--warn:#a86a12;--bad:#c0392b;--rev:#7b3fc4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--scene:#1b222c;--tag:#19202aee;--ok:#52c483;--warn:#e2a64a;--bad:#f06e61;--rev:#b38cf0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--scene:#1b222c;--tag:#19202aee;--ok:#52c483;--warn:#e2a64a;--bad:#f06e61;--rev:#b38cf0;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.app{display:grid;grid-template-columns:1fr 330px;height:100%}
+#view{position:relative;min-width:0;min-height:400px;overflow:hidden}
+#view canvas{display:block}
+.tag{position:absolute;transform:translate(-50%,-120%);background:var(--tag);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
+#status{position:absolute;left:12px;top:12px;background:var(--panel);border:1px solid var(--rule);padding:6px 12px;border-radius:8px;font-weight:700;max-width:60%}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:6px}
+aside{background:var(--panel);border-left:1px solid var(--rule);padding:16px;overflow-y:auto}
+h1{font-size:17px;margin:0 0 4px}
+h2{font-size:13px;margin:16px 0 6px;color:var(--muted)}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.btns{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+button{flex:1;padding:7px 4px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;cursor:pointer;font-family:inherit}
+button.on{background:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+ol{padding-left:20px;margin:0;font-size:13px}
+li{margin:3px 0}
+.cnt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cnt div{border:1px solid var(--rule);border-radius:8px;padding:6px 8px;font-size:12.5px}
+.cnt b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.leg{font-size:12.5px;display:grid;gap:3px}
+@media (max-width:780px){.app{grid-template-columns:1fr;grid-template-rows:60vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--rule)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="view"><div id="status">준비</div><div class="hint">드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 이동</div></div>
+  <aside>
+    <h1>분류 라인 전체 흐름</h1>
+    <p class="sub">로봇팔 1이 퍽째로 올리고, 벨트가 한 칸씩 움직이며 각 자리에서 동시에 작업합니다. 위치와 길이는 설명용 값입니다.</p>
+    <div class="btns"><button id="b-run" class="on">재생</button><button id="b-reset">처음부터</button><button id="b-rand">결과 섞기</button></div>
+    <div class="ctl"><label for="spd">속도 <b id="spd-v"></b></label><input id="spd" type="range" min="0.5" max="3" step="0.1" value="1.2"></div>
+    <label class="chk"><input type="checkbox" id="c-tag" checked> 이름표</label>
+    <div class="btns"><button id="v-iso">전체</button><button id="v-arm1">로봇팔 1</button><button id="v-mid">갈림길·측정</button><button id="v-arm2">로봇팔 2</button></div>
+
+    <h2>집계</h2>
+    <div class="cnt">
+      <div><span class="dot" style="background:var(--ok)"></span>A 등급<b id="n-A">0</b></div>
+      <div><span class="dot" style="background:var(--warn)"></span>B 등급<b id="n-B">0</b></div>
+      <div><span class="dot" style="background:var(--bad)"></span>불량<b id="n-NG">0</b></div>
+      <div><span class="dot" style="background:var(--rev)"></span>재분류 (극성 반대)<b id="n-RV">0</b></div>
+      <div><span class="dot" style="background:#8a93a0"></span>퍽 수거<b id="n-PK">0</b></div>
+      <div><span class="dot" style="background:#3e5f8a"></span>팔레트 남음<b id="n-PL">0</b></div>
+    </div>
+
+    <h2>퍽 위 표시 색</h2>
+    <div class="leg">
+      <span><span class="dot" style="background:#8a93a0"></span>회색: 아직 판정 전</span>
+      <span><span class="dot" style="background:var(--rev)"></span>보라: 1차 카메라에서 극성 반대 → 재분류</span>
+      <span><span class="dot" style="background:var(--bad)"></span>빨강: 외관 불량(1차) 또는 전압 불량</span>
+      <span><span class="dot" style="background:var(--ok)"></span>초록: A / <span class="dot" style="background:var(--warn);margin-left:4px"></span>노랑: B</span>
+    </div>
+
+    <h2>한 칸 움직일 때마다 하는 일</h2>
+    <ol>
+      <li><b>① 올리는 자리:</b> 로봇팔 1이 손목 카메라로 1차 검사 후 퍽째 벨트에 올림</li>
+      <li><b>② 갈림길:</b> 극성 반대면 서보 밀대가 퍽째 옆으로 밀어 재분류함으로</li>
+      <li><b>③ 측정 자리:</b> 정상만 헤드를 내려 전압·내부저항 측정. 외관 불량은 건너뜀</li>
+      <li><b>④ 분류 자리:</b> 로봇팔 2가 전자석으로 건전지만 들어 A / B / 불량함에 놓음 (놓을 때 역전류 펄스)</li>
+      <li><b>⑤ 끝:</b> 빈 퍽은 퍽 수거함으로</li>
+    </ol>
+    <p class="sub" style="margin-top:8px">각 자리 앞의 작은 상자는 퍽 도착 센서(적외선 반사형)입니다. 퍽이 오면 켜집니다.</p>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// ---------- 배치 (mm, x = 벨트 진행 방향, y = 위, z = 벨트 가로) ----------
+const P = 170;                                   // 한 칸 이동 거리
+const X = {LOAD:0, DIV:P, MEAS:2 * P, ARM2:3 * P, LAST:4 * P};
+const BELT_END = X.LAST + 70;
+const PUCK = 40, PUCK_H = 25, BAT_TOP = 55.5, RAIL_Z = 23.5;
+
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css('--scene') || '#e4e9f0');
+const camera = new THREE.PerspectiveCamera(36, 1, 1, 8000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8090a0, .85));
+const dl = new THREE.DirectionalLight(0xffffff, .7); dl.position.set(300, 700, 500); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, .3); dl2.position.set(-400, 300, -300); scene.add(dl2);
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.55, metalness:.05}, o));
+const B = (w, h, d, m, x=0, y=0, z=0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
+const C = (r, h, m, x=0, y=0, z=0, seg=28) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); o.position.set(x, y, z); return o; };
+const mBlack = M(0x2b2f36), mFrame = M(0x9aa3ad, {metalness:.4}), mBelt = M(0x23262b, {roughness:.95}), mGreen = M(0x2f9e5b), mWhite = M(0xf4f4f0, {roughness:.4});
+const mNi = M(0xc8ccd2, {metalness:.85, roughness:.25}), mAl = M(0xc7ccd3, {metalness:.7, roughness:.3}), mArm = M(0xf0f0f0), mServo = M(0x2f6fd0), mMag = M(0x55595f, {metalness:.6});
+const COL = {wait:0x8a93a0, rev:0x7b3fc4, bad:0xc0392b, A:0x1f8a4c, B:0xd39a1a};
+
+// 바닥, 컨베이어, 레일
+scene.add(B(1700, 6, 1100, M(0xcfd5dd, {roughness:.95}), 300, -73, 0));
+scene.add(B(BELT_END + 80, 70, 70, mFrame, (BELT_END - 80) / 2, -36, 0));
+scene.add(B(BELT_END + 80, 2, 60, mBelt, (BELT_END - 80) / 2, -1, 0));
+for (const s of [-1, 1]){
+  if (s < 0){                                                      // 뒤쪽 레일은 갈림길에서 끊김 (옆으로 빠지는 길)
+    scene.add(B(X.DIV - 30 + 80, 22, 5, mBlack, (X.DIV - 30 - 80) / 2, 14, s * RAIL_Z));
+    scene.add(B(BELT_END - (X.DIV + 30), 22, 5, mBlack, (BELT_END + X.DIV + 30) / 2, 14, s * RAIL_Z));
+  } else scene.add(B(BELT_END + 80, 22, 5, mBlack, (BELT_END - 80) / 2, 14, s * RAIL_Z));
+}
+// 갈림길 경사로 + 재분류함
+const chute = B(46, 3, 90, M(0x3a3f47), X.DIV, -16, -RAIL_Z - 46); chute.rotation.x = -.35; scene.add(chute);
+function openBox(w, h, d, color, x, y, z){
+  const g = new THREE.Group(), m = M(color, {transparent:true, opacity:.85});
+  g.add(B(w, 3, d, m, 0, 0, 0)); g.add(B(w, h, 3, m, 0, h / 2, d / 2)); g.add(B(w, h, 3, m, 0, h / 2, -d / 2));
+  g.add(B(3, h, d, m, w / 2, h / 2, 0)); g.add(B(3, h, d, m, -w / 2, h / 2, 0));
+  g.position.set(x, y, z); scene.add(g); return g;
+}
+const binRV = openBox(70, 40, 70, 0x7b3fc4, X.DIV, -70, -RAIL_Z - 110);
+const binPK = openBox(90, 50, 90, 0x6b7380, BELT_END + 55, -70, 0);
+const binA = openBox(70, 35, 70, 0x1f8a4c, X.ARM2 - 90, -70, 210);
+const binB = openBox(70, 35, 70, 0xd39a1a, X.ARM2, -70, 250);
+const binNG = openBox(70, 35, 70, 0xc0392b, X.ARM2 + 90, -70, 210);
+
+// 도착 센서 (적외선 반사형, 앞쪽 레일)
+const sensors = [X.DIV, X.MEAS, X.ARM2].map(x => { const s = B(10, 8, 6, M(0x1e5aa8), x, 12, RAIL_Z + 6); const led = C(1.6, 2, M(0x333333, {emissive:0x000000}), x + 3, 17, RAIL_Z + 6); scene.add(s); scene.add(led); return {x, led}; });
+
+// 갈림길 서보 밀대 (앞쪽 레일에서 뒤로 밀어냄)
+const pusher = new THREE.Group(); pusher.position.set(X.DIV - 34, 14, RAIL_Z + 14); scene.add(pusher);
+scene.add(B(12, 23, 23, mServo, X.DIV - 34, 14, RAIL_Z + 20));
+const pArm = B(70, 10, 4, M(0xf08a3c), 35, 0, 0); pusher.add(pArm);
+
+// 측정 스테이션 (단순화)
+scene.add(B(20, 290, 20, mAl, X.MEAS, 75, -60));
+scene.add(B(20, 20, 80, mAl, X.MEAS, 212, -30));
+scene.add(B(20, 40, 17, mAl, X.MEAS, 170, 0));
+const head = new THREE.Group(); head.position.set(X.MEAS, 70, 0); scene.add(head);
+head.add(B(20, 33, 20, M(0x22262c), 0, 16.5, 0)); head.add(C(1, 3, M(0xe1b84a, {metalness:.9}), -1.5, -1.5, 0, 10)); head.add(C(1, 3, M(0xe1b84a, {metalness:.9}), 1.5, -1.5, 0, 10));
+const rod = C(3, 1, M(0x8d939b, {metalness:.6}), X.MEAS, 0, 0, 12); scene.add(rod);
+
+// ---------- 팔레트 + 퍽 ----------
+const PAL = {x:0, z:-300, y:0};
+scene.add(B(320, 8, 150, mGreen, PAL.x, -4, PAL.z));
+scene.add(B(330, 66, 160, mFrame, PAL.x, -41, PAL.z));
+const cellPos = []; for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) cellPos.push(V(PAL.x - 120 + c * 60, 0, PAL.z - 30 + r * 60));
+function makePuck(kind){
+  const g = new THREE.Group();
+  g.add(B(PUCK, PUCK_H, PUCK, mGreen, 0, PUCK_H / 2, 0));
+  const bat = new THREE.Group(); g.add(bat); bat.position.y = 5;
+  bat.add(C(7.25, 49, mWhite, 0, 26, 0, 32));
+  if (kind === 'rev'){ bat.add(C(2.75, 1.5, mNi, 0, 51.2, 0, 16)); bat.add(C(6.6, .4, mNi, 0, .4, 0, 24)); }
+  else { bat.add(C(6.6, .4, mNi, 0, 50.7, 0, 24)); bat.add(C(2.75, 1.5, mNi, 0, .75, 0, 16)); }
+  if (kind === 'def') bat.add(C(7.4, 9, M(0x2b2b2b), 0, 32, 0, 32));          // 외관 불량: 찢어진 포장
+  const mark = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 2, 20), M(COL.wait)); mark.position.set(14, PUCK_H + 1, 14); g.add(mark);
+  return {g, bat, mark, kind, hasBat:true, x:0};
+}
+const BASE_KINDS = ['A', 'A', 'B', 'def', 'A', 'rev', 'B', 'low', 'A', 'B'];
+let kinds = BASE_KINDS.slice();
+let palPucks = [], belt = [];
+function setMark(p, key){ p.mark.material.color.setHex(COL[key]); }
+
+// ---------- 로봇팔 (2링크 역기구학, 손목은 아래를 봄) ----------
+class Arm {
+  constructor(base, H0, L1, L2, L3, tool){
+    Object.assign(this, {base, H0, L1, L2, L3, tool});
+    this.g = new THREE.Group(); this.g.position.copy(base); scene.add(this.g);
+    this.g.add(C(42, 20, mBlack, 0, 10, 0, 32)); this.turret = C(24, H0 - 20, mArm, 0, 20 + (H0 - 20) / 2, 0); this.g.add(this.turret);
+    const cyl = r => { const m = C(r, 1, mArm, 0, 0, 0, 16); this.g.add(m); return m; };
+    this.l1 = cyl(9); this.l2 = cyl(8); this.l3 = cyl(6);
+    this.j = [0, 1, 2].map(() => { const s = new THREE.Mesh(new THREE.SphereGeometry(11, 16, 12), mBlack); this.g.add(s); return s; });
+    this.toolG = new THREE.Group(); this.g.add(this.toolG);
+    if (tool === 'grip'){
+      this.toolG.add(B(62, 8, 20, mBlack, 0, 4, 0));
+      this.jaws = [B(5, 48, 14, M(0x2f6fd0)), B(5, 48, 14, M(0x2f6fd0))]; this.jaws.forEach(jw => this.toolG.add(jw));
+      this.cam = B(16, 12, 18, M(0x111111), 0, 14, 16); this.toolG.add(this.cam);
+      this.cone = new THREE.Mesh(new THREE.ConeGeometry(70, 160, 20, 1, true), new THREE.MeshBasicMaterial({color:0x74a6ff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false}));
+      this.cone.position.set(0, -70, 16); this.toolG.add(this.cone);
+    } else {
+      this.magDisk = C(10, 15, mMag, 0, 7.5, 0); this.toolG.add(this.magDisk);
+      this.magGlow = C(10.5, 2, new THREE.MeshBasicMaterial({color:0xff5533, transparent:true, opacity:0}), 0, 1, 0); this.toolG.add(this.magGlow);
+    }
+    this.cur = {x:base.x, y:180, z:base.z + 60, open:46}; this.home = Object.assign({}, this.cur);
+    this.q = []; this.seg = null; this.held = null; this.heldOff = 0;
+  }
+  ik(wx, wy, wz){
+    const x = wx - this.base.x, z = wz - this.base.z, r = Math.hypot(x, z), phi = Math.atan2(z, x);
+    const hw = wy + this.L3, dz = hw - this.H0, d0 = Math.hypot(r, dz), max = this.L1 + this.L2 - 1;
+    const d = Math.min(d0, max), k = d / (d0 || 1);
+    const t1 = Math.atan2(dz, r) + Math.acos(Math.min(1, (this.L1 ** 2 + d * d - this.L2 ** 2) / (2 * this.L1 * d)));
+    const w3 = (pr, py) => V(pr * Math.cos(phi), py, pr * Math.sin(phi));
+    return {phi, S:V(0, this.H0, 0), E:w3(this.L1 * Math.cos(t1), this.H0 + this.L1 * Math.sin(t1)), W:w3(r * k, this.H0 + dz * k)};
+  }
+  pose(){
+    const s = this.ik(this.cur.x, this.cur.y, this.cur.z), link = (m, a, b) => { const d = b.clone().sub(a); m.position.copy(a).add(b).multiplyScalar(.5); m.scale.set(1, Math.max(d.length(), .1), 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); };
+    this.turret.rotation.y = -s.phi;
+    this.j[0].position.copy(s.S); this.j[1].position.copy(s.E); this.j[2].position.copy(s.W);
+    link(this.l1, s.S, s.E); link(this.l2, s.E, s.W);
+    const tp = V(s.W.x, s.W.y - this.L3, s.W.z); link(this.l3, s.W, tp);
+    this.toolG.position.copy(tp); this.toolG.rotation.y = -s.phi;
+    if (this.jaws){ const o = this.cur.open / 2 + 2.5; this.jaws[0].position.set(o, -24, 0); this.jaws[1].position.set(-o, -24, 0); }
+    if (this.held) this.held.position.set(this.cur.x, this.cur.y - this.heldOff, this.cur.z);
+  }
+  run(seq){ this.q.push(...seq); }
+  get busy(){ return !!this.seg || this.q.length > 0; }
+  update(dt, speed){
+    if (!this.seg && this.q.length){ const s = this.q.shift(); if (s.fn && !s.to){ s.fn(); return; } const f = Object.assign({}, this.cur); const dist = Math.hypot(s.to.x - f.x, s.to.y - f.y, s.to.z - f.z); this.seg = Object.assign({}, s, {from:f, t:0, T:(s.T || Math.max(.25, dist / 260)) }); }
+    if (!this.seg) return;
+    this.seg.t += dt * speed; const k = Math.min(1, this.seg.t / this.seg.T), e = k * k * (3 - 2 * k);
+    const a = this.seg.from, b = this.seg.to, bx = this.base.x, bz = this.base.z;
+    const A = {a:Math.atan2(a.z - bz, a.x - bx), r:Math.hypot(a.x - bx, a.z - bz)}, Bb = {a:Math.atan2(b.z - bz, b.x - bx), r:Math.hypot(b.x - bx, b.z - bz)};
+    let da = Bb.a - A.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const ang = A.a + da * e, rr = A.r + (Bb.r - A.r) * e;
+    this.cur.x = bx + rr * Math.cos(ang); this.cur.z = bz + rr * Math.sin(ang); this.cur.y = a.y + (b.y - a.y) * e;
+    if (b.open !== undefined) this.cur.open = a.open + (b.open - a.open) * e;
+    if (k >= 1){ const s = this.seg; this.seg = null; if (s.fn) s.fn(); }
+  }
+}
+const arm1 = new Arm(V(0, 0, -150), 90, 150, 150, 60, 'grip');
+const arm2 = new Arm(V(X.ARM2, 0, 140), 80, 125, 125, 50, 'mag');
+
+// ---------- 동작 ----------
+let speed = 1.2, running = true, phase = 'tasks', moveT = 0, moveFrom = [], cnt = {A:0, B:0, NG:0, RV:0, PK:0};
+let divTask = null, measTask = null;
+const SAFE1 = 150, GRIP_H = BAT_TOP + 3;          // 로봇팔 1 손바닥 높이 (건전지 위)
+function reset(){
+  [...palPucks, ...belt].forEach(p => scene.remove(p.g)); palPucks = []; belt = [];
+  scene.children.filter(o => o.userData.loose).forEach(o => scene.remove(o));
+  cellPos.forEach((c, i) => { const p = makePuck(kinds[i]); p.g.position.copy(c); scene.add(p.g); palPucks.push(p); });
+  cnt = {A:0, B:0, NG:0, RV:0, PK:0}; Object.assign(arm1.cur, arm1.home); Object.assign(arm2.cur, arm2.home);
+  arm1.q = []; arm2.q = []; arm1.seg = arm2.seg = null; arm1.held = arm2.held = null;
+  divTask = measTask = null; phase = 'tasks'; startTasks(); showCounts();
+}
+function showCounts(){ $('n-A').textContent = cnt.A; $('n-B').textContent = cnt.B; $('n-NG').textContent = cnt.NG; $('n-RV').textContent = cnt.RV; $('n-PK').textContent = cnt.PK; $('n-PL').textContent = palPucks.length; }
+function status(t){ $('status').textContent = t; }
+const at = x => belt.find(p => Math.abs(p.x - x) < 1);
+
+function startTasks(){
+  const msgs = [];
+  // ① 로봇팔 1: 팔레트에서 다음 퍽 → 카메라 1차 검사 → 벨트
+  if (palPucks.length && !at(X.LOAD)){
+    const p = palPucks[0], c = p.g.position.clone();
+    msgs.push('로봇팔 1: 1차 카메라 검사 후 퍽 올림');
+    arm1.run([
+      {to:{x:c.x, y:SAFE1 + 60, z:c.z, open:48}},
+      {fn:() => { arm1.cone.material.opacity = .18; }},
+      {to:{x:c.x, y:SAFE1 + 60, z:c.z}, T:.7, fn:() => { arm1.cone.material.opacity = 0; if (p.kind === 'rev') setMark(p, 'rev'); if (p.kind === 'def') setMark(p, 'bad'); }},
+      {to:{x:c.x, y:GRIP_H, z:c.z}},
+      {to:{x:c.x, y:GRIP_H, z:c.z, open:41}, T:.3, fn:() => { palPucks.shift(); arm1.held = p.g; arm1.heldOff = GRIP_H; showCounts(); }},
+      {to:{x:c.x, y:SAFE1, z:c.z}},
+      {to:{x:X.LOAD, y:SAFE1, z:0}},
+      {to:{x:X.LOAD, y:GRIP_H, z:0}},
+      {to:{x:X.LOAD, y:GRIP_H, z:0, open:48}, T:.3, fn:() => { arm1.held = null; p.g.position.set(X.LOAD, 0, 0); p.x = X.LOAD; belt.push(p); }},
+      {to:arm1.home},
+    ]);
+  }
+  // ② 갈림길: 극성 반대면 밀어냄
+  const pd = at(X.DIV);
+  if (pd && pd.kind === 'rev'){ msgs.push('갈림길: 극성 반대 → 재분류함'); divTask = {p:pd, t:0}; }
+  // ③ 측정: 정상만
+  const pm = at(X.MEAS);
+  if (pm && pm.hasBat && pm.kind !== 'def' && pm.kind !== 'rev'){ msgs.push('측정: 헤드 내림 → 전압·내부저항'); measTask = {p:pm, t:0}; }
+  else if (pm && pm.kind === 'def') msgs.push('측정: 외관 불량이라 건너뜀');
+  // ④ 로봇팔 2: 전자석으로 건전지만
+  const pa = at(X.ARM2);
+  if (pa && pa.hasBat){
+    const grade = pa.kind === 'A' ? 'A' : pa.kind === 'B' ? 'B' : 'NG';
+    const bin = grade === 'A' ? binA : grade === 'B' ? binB : binNG;
+    const bp = bin.position, MAG_H = BAT_TOP + 1;
+    msgs.push(`로봇팔 2: 전자석 ON → ${grade === 'NG' ? '불량' : grade}함 → OFF`);
+    let batObj = null;
+    arm2.run([
+      {to:{x:X.ARM2, y:150, z:0}},
+      {to:{x:X.ARM2, y:MAG_H, z:0}},
+      {to:{x:X.ARM2, y:MAG_H, z:0}, T:.25, fn:() => {
+        arm2.magGlow.material.opacity = .9;
+        batObj = pa.bat; pa.g.remove(batObj); scene.add(batObj); batObj.userData.loose = true; pa.hasBat = false;
+        arm2.held = batObj; arm2.heldOff = BAT_TOP - 5 + 50.5 - 50.5 + 50.5;   // 건전지 윗면이 전자석에 붙음
+        arm2.heldOff = 50.7;
+      }},
+      {to:{x:X.ARM2, y:150, z:0}},
+      {to:{x:bp.x, y:150, z:bp.z}},
+      {to:{x:bp.x, y:bp.y + 80, z:bp.z}},
+      {to:{x:bp.x, y:bp.y + 80, z:bp.z}, T:.2, fn:() => { arm2.magGlow.material.color.setHex(0x55aaff); }},   // 역전류 펄스
+      {to:{x:bp.x, y:bp.y + 80, z:bp.z}, T:.15, fn:() => {
+        arm2.magGlow.material.opacity = 0; arm2.magGlow.material.color.setHex(0xff5533); arm2.held = null;
+        batObj.position.set(bp.x + (Math.random() - .5) * 30, bp.y + 3, bp.z + (Math.random() - .5) * 30); batObj.rotation.z = Math.PI / 2;
+        cnt[grade]++; showCounts();
+      }},
+      {to:arm2.home},
+    ]);
+  }
+  status(msgs.length ? msgs.join(' · ') : (belt.length || palPucks.length ? '벨트 이동' : '모두 끝 (팔레트 빔)'));
+}
+function tasksBusy(){ return arm1.busy || arm2.busy || divTask || measTask; }
+function stepTasks(dt){
+  if (divTask){
+    divTask.t += dt * speed; const t = divTask.t, p = divTask.p;
+    pusher.rotation.y = Math.min(1, t / .5) * 1.0 * (t < 1.1 ? 1 : Math.max(0, 1 - (t - 1.1) / .4));
+    if (t > .2 && t < 1.2){ const k = Math.min(1, (t - .2) / .8); p.g.position.z = -k * 75; p.g.position.y = -k * 26; }
+    if (t > 1.2 && !divTask.done){ divTask.done = true; p.g.position.set(X.DIV, -66, -RAIL_Z - 110); belt = belt.filter(b => b !== p); cnt.RV++; showCounts(); }
+    if (t > 1.6){ pusher.rotation.y = 0; divTask = null; }
+  }
+  if (measTask){
+    measTask.t += dt * speed; const t = measTask.t, down = t < .5 ? t / .5 : t < 1.4 ? 1 : Math.max(0, 1 - (t - 1.4) / .5);
+    head.position.y = 70.5 - 12.6 * down;
+    if (t > 1.0 && !measTask.done){ measTask.done = true; const p = measTask.p; setMark(p, p.kind === 'A' ? 'A' : p.kind === 'B' ? 'B' : 'bad'); }
+    if (t > 1.9){ head.position.y = 70.5; measTask = null; }
+  }
+  rod.scale.y = 160 - head.position.y - 33; rod.position.y = (160 + head.position.y + 33) / 2;
+}
+function startMove(){ phase = 'move'; moveT = 0; moveFrom = belt.map(p => p.x); status('벨트 한 칸 이동'); }
+function stepMove(dt){
+  moveT += dt * speed / 1.1; const k = Math.min(1, moveT), e = k * k * (3 - 2 * k);
+  belt.forEach((p, i) => { p.x = moveFrom[i] + P * e; p.g.position.x = p.x; if (p.x > BELT_END){ p.g.position.y = Math.max(-62, -(p.x - BELT_END) * 1.2); } });
+  if (k >= 1){
+    belt.forEach(p => { p.x = Math.round(p.x); });
+    belt.filter(p => p.x > X.LAST).forEach(p => { p.g.position.set(BELT_END + 55 + (Math.random() - .5) * 30, -66, (Math.random() - .5) * 30); cnt.PK++; });
+    belt = belt.filter(p => p.x <= X.LAST); showCounts();
+    phase = 'tasks'; startTasks();
+  }
+}
+function step(dt){
+  if (!running) return;
+  arm1.update(dt, speed); arm2.update(dt, speed); stepTasks(dt);
+  if (phase === 'tasks' && !tasksBusy()){ if (belt.length || palPucks.length) startMove(); else status('모두 끝: 팔레트가 비었고 벨트도 비었음'); }
+  else if (phase === 'move') stepMove(dt);
+  sensors.forEach(s => { const on = belt.some(p => Math.abs(p.x - s.x) < 14); s.led.material.emissive.setHex(on ? 0x33ff66 : 0x000000); });
+}
+
+// ---------- 이름표 ----------
+const tags = [
+  ['팔레트 (퍽 10칸)', () => V(PAL.x - 150, 30, PAL.z)],
+  ['로봇팔 1 + 손목 카메라', () => V(0, 120, -150)],
+  ['① 올리는 자리', () => V(X.LOAD, 70, 40)],
+  ['② 갈림길 (서보 밀대)', () => V(X.DIV, 40, 50)],
+  ['재분류함', () => V(X.DIV, -20, -RAIL_Z - 110)],
+  ['③ 전압 측정', () => V(X.MEAS, 240, -30)],
+  ['④ 로봇팔 2 (전자석)', () => V(X.ARM2, 110, 150)],
+  ['A', () => binA.position.clone().add(V(0, 45, 0))], ['B', () => binB.position.clone().add(V(0, 45, 0))], ['불량', () => binNG.position.clone().add(V(0, 45, 0))],
+  ['⑤ 퍽 수거함', () => binPK.position.clone().add(V(0, 60, 0))],
+  ['도착 센서', () => V(X.MEAS, 26, RAIL_Z + 10)],
+].map(([t, f]) => { const el = document.createElement('div'); el.className = 'tag'; el.textContent = t; view.appendChild(el); return {el, f}; });
+
+// ---------- 입력·카메라 ----------
+$('b-run').onclick = () => { running = !running; $('b-run').classList.toggle('on', running); $('b-run').textContent = running ? '재생' : '일시정지'; };
+$('b-reset').onclick = () => reset();
+$('b-rand').onclick = () => { const pool = ['A', 'A', 'A', 'B', 'B', 'def', 'rev', 'low']; kinds = cellPos.map(() => pool[Math.floor(Math.random() * pool.length)]); reset(); };
+$('spd').addEventListener('input', e => { speed = +e.target.value; $('spd-v').textContent = '× ' + speed.toFixed(1); }); $('spd').dispatchEvent(new Event('input'));
+function setView(pos, tgt){ camera.position.copy(pos); controls.target.copy(tgt); controls.update(); }
+$('v-iso').onclick = () => setView(V(380, 820, 1050), V(330, 0, 0));
+$('v-arm1').onclick = () => setView(V(260, 360, 260), V(0, 40, -150));
+$('v-mid').onclick = () => setView(V(260, 300, 420), V(X.DIV + 80, 40, -20));
+$('v-arm2').onclick = () => setView(V(X.ARM2 + 300, 330, 520), V(X.ARM2, 20, 120));
+setView(V(380, 820, 1050), V(330, 0, 0));
+function resize(){ const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+reset();
+let last = performance.now(); const v = V(0, 0, 0);
+(function loop(now){
+  now = now || performance.now(); const dt = Math.min(.05, (now - last) / 1000); last = now;
+  step(dt); arm1.pose(); arm2.pose(); controls.update(); renderer.render(scene, camera);
+  const w = view.clientWidth, h = view.clientHeight, on = $('c-tag').checked;
+  tags.forEach(t => { if (!on){ t.el.style.display = 'none'; return; } v.copy(t.f()).project(camera); t.el.style.display = v.z < 1 ? '' : 'none'; t.el.style.left = ((v.x + 1) / 2 * w) + 'px'; t.el.style.top = ((1 - v.y) / 2 * h) + 'px'; });
+  requestAnimationFrame(loop);
+})();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,743 @@
+// 측정 스테이션 + 컨베이어 (Mega) v2.15 : 등급 정상 / 전압불량 / 재분류 (B 없앰) — 정상 = 개방 1.50V↑ + 부하 1.40V↑ + 내부저항 0.8Ω↓, 내부저항 3Ω 넘으면 접촉 의심 재분류, 접촉 불량·부하 안 걸림도 재분류(게이트) / v2.14 : 재분류면 벨트 50 을 13초, 게이트 50도 9초 유지 (11-25 실물 테스트 값) — YOLO 재분류·측정 재분류 둘 다 같은 시간, x 누르면 게이트도 0도로 / v2.13 : 게이트 서보를 Timer4 하드웨어 PWM(D7=OC4B)으로 — 벨트가 빠를 때 50도가 90도 가까이 가던 것 / v2.12 : 재분류 게이트 2초 뒤 작동 / v2.11 : 조명 LED 링(D8, 흰색) 추가 — 시작하면 켜짐, l100 / lon / loff / 측정 뒤 로봇팔2 쪽 속도 150 → 200 / v2.10 : 재분류 게이트를 늦게 작동 (YOLO 재분류 = 측정기 IR 지난 뒤, 측정 재분류 = 측정 끝나고 벨트 출발 뒤) / v2.9 : 게이트 평소 0도 / 구간별 속도 (기본 200 → YOLO 끝 yok 50 → 측정 → 로봇팔2 쪽 / 재분류 50) + YOLO 외관불량(yng)은 측정 건너뛰고 바로 불량으로, YOLO 재분류(yre)는 측정 건너뛰고 게이트 / v2.8 : 결과가 재분류면 게이트 서보(D7) 50도 → 일정 시간 뒤 0도로 / 부하 걸어도 전압이 안 떨어지면 "부하 안 걸림" (내부저항 0 → A 로 잘못 판정 방지) / v2.7 : INA219(0x40)로 전류 직접 측정 (없으면 v2.6 계산 방식) / v2.6 : 전류를 A0-GND ÷ 부하저항으로 계산 (GND 선 저항 오차 제거) / v2.5 : 예열 부하(0.3초 걸고 0.3초 쉼) 후 측정 — 새 건전지 첫 측정만 내부저항 높게 나오던 것 / v2.4 : 부하 10Ω 1개 (전류 약 150mA) / v2.3 : 진단 gnd(A0·A1 GND 기준 따로) 추가 / v2.2 : 진단 명령 L(실린더로 눌러 부하 10초)·LL(부하만 10초) 추가 / v2.1 : 센서 오감지 수정, cal/calp, 부하전압 0 처리, 접촉 오차 감안 판정
+// 컨베이어: TB6600 PUL- 52, DIR- 50 / 릴레이 S 48 / 비상정지 NC 46
+// 측정: 실린더 L298N IN1 23, IN2 22 / 부하 MOSFET 9 / ADS1115 SDA 20, SCL 21 / INA219 0x40 (SDA·SCL 같이) / TCRT5000 AO A2
+// 재분류 게이트 서보 D7 / 조명 LED 링 D8
+#include <Wire.h>
+#include <Adafruit_NeoPixel.h>
+
+// ===== 조명 (v2.11) — SZH-LD088 LED 링 24구, DIN D8, 흰색만 =====
+const byte LED_PIN = 8;
+const uint16_t LED_COUNT = 24;
+uint8_t lightLevel = 100;          // 밝기 0~255 (켜질 때 기본)
+bool lightOn = true;               // 시작하면 켜짐 (YOLO 카메라용)
+Adafruit_NeoPixel ring(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
+
+void applyLight() {                // 바꿀 때만 부름 (보내는 0.7ms 동안 벨트 펄스가 잠깐 멈춤)
+  ring.setBrightness(lightOn ? lightLevel : 0);
+  ring.fill(ring.Color(255, 255, 255));
+  ring.show();
+}
+
+// ===== 재분류 게이트 서보 — D7, Timer4 하드웨어 PWM 으로 펄스 (Servo 라이브러리는 컨베이어 Timer3 와 충돌) =====
+const byte GATE_PIN = 7;
+const int GATE_HOME = 0;                       // 평소 각도 (11-25: 5도 → 0도)
+const int GATE_RESORT = 50;                    // 재분류일 때 각도
+const unsigned long GATE_DELAY_MS = 2000;      // 2초 — 퍽이 측정기 IR 을 지나거나(YOLO 재분류) 측정 끝나고 벨트 출발한 뒤(측정 재분류) 이만큼 있다가 게이트 작동
+const unsigned long GATE_OPEN_MS = 9000;       // 9초 — 게이트가 50도에 도착(+0.4초 잡아 줌)한 뒤 이만큼 열어 뒀다가 0도로 (11-25 테스트 값)
+const int GATE_DEG_PER_PULSE = 2;              // 펄스(20ms) 한 번에 움직이는 각도 (클수록 빠름) → 0→50도 약 0.5초
+const int GATE_HOLD_PULSES = 20;               // 도착 뒤 20번(0.4초) 더 잡아 주고 신호 끊기 (떨림 방지)
+int gateAngle = GATE_HOME;
+unsigned long gateOpenUntil = 0;
+unsigned long gateOpenAt = 0;                  // 0 이 아니면 이 시각에 게이트 50도로 (GATE_DELAY_MS 뒤 작동 예약)
+
+// ===== 컨베이어 =====
+const byte STEP_PIN = 52;     // TB6600 PUL-
+const byte DIR_PIN = 50;      // TB6600 DIR-
+const byte RELAY_PIN = 48;    // 릴레이 S
+const byte BUTTON_PIN = 46;   // 비상정지 NC (평소 LOW, 누르면 HIGH)
+const bool DEFAULT_REVERSE = true;           // 기본 역방향 (원래 설정). true/false 둘 다 같은 쪽으로 돌면 TB6600 DIR 배선 확인
+// ===== 구간별 벨트 속도 (숫자 작을수록 빠름) =====
+const unsigned long SPD_BASE = 200;          // 로봇팔1이 퍽 놓을 때 · YOLO 박스 (기본)
+const unsigned long SPD_TO_STATION = 50;     // YOLO 검사 끝 → 전압측정기까지
+const unsigned long SPD_AFTER_OK = 200;      // 정상·불량·외관불량 → 로봇팔2 쪽 (11-25: 150 → 200)
+const unsigned long SPD_RESORT = 50;         // 재분류 → 게이트로 빠르게
+const unsigned long RESORT_SPEED_MS = 13000; // 13초 — 재분류일 때 50 으로 도는 시간 (IR 통과 / 측정 후 벨트 출발부터, 11-25 테스트 값)
+const unsigned long AFTER_OK_MS = 4000;      // SPD_AFTER_OK 로 이만큼 간 뒤 기본(200)으로
+unsigned long speedBackAt = 0;
+bool yoloResort = false;                     // YOLO 가 재분류라고 한 퍽 → 측정 건너뜀, 게이트로
+bool yoloNg = false;                         // YOLO 외관불량 → 측정 건너뜀, 바로 불량(로봇팔2)으로
+unsigned long stepUs = SPD_BASE;             // 벨트 속도 (클수록 느림)
+const unsigned long START_US = 2000, RAMP_MS = 800, DRIVER_STARTUP_MS = 300;
+const unsigned long MIN_US = 30, MAX_US = 5000;
+
+// ===== 측정 =====
+constexpr uint8_t ADS_ADDR = 0x48;
+constexpr uint16_t ADS_CFG = 0x8583;   // A0−A1 차동, ±2.048V, 단발
+constexpr float LSB = 2.048 / 32768.0;
+constexpr uint8_t LOAD_PIN = 9;
+constexpr float LOAD_OHMS = 10.0;      // 10Ω 1개 (11/24: 3.4Ω 이면 전류가 커서 A1 이 GND 아래 -0.3V 넘게 내려가 ADS 가 잘못 읽음). 멀티미터 실측값으로 바꾸기
+constexpr int LOAD_MS = 400;
+constexpr int PRE_MS = 300;        // v2.5 예열 부하 시간
+constexpr int PRE_REST_MS = 300;   // 예열 뒤 쉬는 시간
+
+// ===== INA219 (전류, v2.7) : Vin+ = force 브러시 선, Vin− = 10Ω, SDA/SCL 은 ADS 와 같이 =====
+constexpr uint8_t INA_ADDR = 0x40;
+constexpr float INA_SHUNT = 0.1;       // 모듈 션트 저항 R100 = 0.1Ω
+constexpr uint16_t INA_CFG = 0x09E7;   // 16V, ±80mV(최대 800mA), 16번 평균, 연속
+bool inaOk = false;
+
+// ===== 실린더 =====
+constexpr uint8_t IN1 = 23, IN2 = 22;
+constexpr unsigned long HOME_MS = 4000, MAX_DOWN_MS = 3500, UP_EXTRA_MS = 300, SETTLE_MS = 200;
+unsigned long overMs = 400;   // 닿은 뒤 더 누르는 시간 (클수록 세게 누름, over400 처럼 바꿀 수 있음. 원래 300)
+
+// ===== 판단 기준 =====
+constexpr float CONTACT_V = 0.3;
+constexpr float REV_V = -0.08;
+constexpr int HITS = 5;
+// v2.15 등급: 정상 / 전압불량 / 재분류 (B 등급 없앰, 11-25)
+//   새 건전지 실측 (10Ω 부하, 약 125mA): 개방 1.60V · 부하 1.54V · 내부저항 0.30~0.43Ω
+//   다 쓴 건전지 실측: 개방 1.28V · 부하 1.15V · 내부저항 1.15~1.18Ω
+constexpr float V_OK = 1.50;        // 개방전압(부하 없을 때) 이 이상이어야 정상
+constexpr float VL_OK = 1.40;       // 10Ω 부하 걸었을 때 전압 이 이상이어야 정상 (1.50V 건전지가 0.8Ω 이면 약 1.39V)
+constexpr float RI_OK = 0.8;        // 내부저항 이 이하여야 정상 (새 건전지 0.3~0.43Ω + 접촉 여유)
+constexpr float RI_CONTACT = 3.0;   // 전압은 좋은데 내부저항이 이보다 크면 접촉 의심 → 재분류(다시 재기)
+
+// ===== 퍽 센서 =====
+constexpr uint8_t IR_AO = A2;
+int irOn = 800;    // 이보다 작으면 퍽 있음 (11-24 IDE 에서 쓰던 값)
+int irOff = 850;   // 이보다 크면 퍽 없음
+int calEmptyMin = -1;   // cal 로 잰 빈 벨트 최솟값
+constexpr unsigned long IR_STABLE_MS = 100;
+unsigned long posMs = 0;                       // 감지 후 벨트를 더 보내는 시간 (헤드 밑 중앙 맞추기)
+constexpr unsigned long STOP_WAIT_MS = 500;    // 벨트 멈춘 뒤 측정 전 대기
+
+// ===== 상태 =====
+volatile bool stepping = false;
+bool beltRun = false, motorOn = false, estop = false, lastButton = false;
+bool reverse = DEFAULT_REVERSE;
+unsigned long relayAt = 0;
+bool autoMode = false, waitLeave = false;
+int puckCount = 0;
+String inLine = "";
+
+// ───────── 컨베이어 ─────────
+ISR(TIMER3_COMPA_vect) {
+  if (stepping) digitalWrite(STEP_PIN, !digitalRead(STEP_PIN));
+}
+
+void setStepInterval(unsigned long us) {
+  unsigned int top = (unsigned int)(us * 2 - 1);   // 1틱 = 0.5us
+  noInterrupts(); OCR3A = top; if (TCNT3 > top) TCNT3 = 0; interrupts();
+}
+
+void timerInit() {
+  noInterrupts();
+  TCCR3A = 0; TCCR3B = 0; TCNT3 = 0;
+  OCR3A = START_US * 2 - 1;
+  TCCR3B |= (1 << WGM32) | (1 << CS31);
+  TIMSK3 |= (1 << OCIE3A);
+  interrupts();
+}
+
+void setDir(bool rev) { reverse = rev; digitalWrite(DIR_PIN, rev ? LOW : HIGH); }
+
+void motorStop() {
+  stepping = false; motorOn = false;
+  digitalWrite(STEP_PIN, HIGH);
+  digitalWrite(RELAY_PIN, LOW);
+  digitalWrite(LED_BUILTIN, LOW);
+}
+
+void driveBelt() {
+  if (!beltRun || estop) { if (motorOn) motorStop(); return; }
+  unsigned long now = millis();
+  if (!motorOn) {
+    digitalWrite(RELAY_PIN, HIGH);
+    digitalWrite(LED_BUILTIN, HIGH);
+    relayAt = now; motorOn = true;
+    setStepInterval(START_US);
+  }
+  unsigned long t = now - relayAt;
+  if (t < DRIVER_STARTUP_MS) return;
+  t -= DRIVER_STARTUP_MS;
+  stepping = true;
+  unsigned long us = (t >= RAMP_MS || stepUs >= START_US) ? stepUs
+                   : START_US - (START_US - stepUs) * t / RAMP_MS;
+  static unsigned long lastUs = 0;
+  if (us != lastUs) { lastUs = us; setStepInterval(us); }
+}
+
+// ───────── 실린더 ─────────
+void stopCyl() { digitalWrite(IN1, LOW);  digitalWrite(IN2, LOW); }
+void upCyl()   { digitalWrite(IN1, HIGH); digitalWrite(IN2, LOW); }
+void downCyl() { digitalWrite(IN1, LOW);  digitalWrite(IN2, HIGH); }
+
+// ───────── 비상정지 + 벨트 (무엇을 하든 계속 부름) ─────────
+void service() {
+  bool pressed = digitalRead(BUTTON_PIN) == HIGH;
+  if (pressed != lastButton) {
+    lastButton = pressed;
+    if (pressed) {
+      estop = true;
+      stopCyl(); digitalWrite(LOAD_PIN, LOW);
+      Serial.println("비상정지!");
+    } else Serial.println("버튼 풀림 (reset 으로 해제)");
+  }
+  driveBelt();
+}
+
+// 기다리는 동안에도 비상정지·벨트 처리. 비상정지면 false
+bool waitMs(unsigned long ms) {
+  unsigned long t0 = millis();
+  while (millis() - t0 < ms) { service(); if (estop) return false; }
+  return true;
+}
+
+// ───────── 구간별 속도 ─────────
+void setSpeed(unsigned long us, unsigned long backMs, const char* why) {   // backMs 뒤 기본 속도로 (0 이면 그대로)
+  stepUs = us;
+  speedBackAt = backMs ? millis() + backMs : 0;
+  if (backMs && speedBackAt == 0) speedBackAt = 1;
+  Serial.print("벨트 속도 "); Serial.print(us); Serial.print("us ("); Serial.print(why); Serial.println(")");
+}
+
+void speedService() {
+  if (speedBackAt && (long)(millis() - speedBackAt) >= 0) {
+    speedBackAt = 0;
+    stepUs = SPD_BASE;
+    Serial.print("벨트 속도 "); Serial.print(SPD_BASE); Serial.println("us (기본 — 로봇팔1·YOLO)");
+  }
+}
+
+bool isResort(const char* g) { return strncmp(g, "재분류", strlen("재분류")) == 0; }
+
+// ───────── 측정 ─────────
+float readCfg(uint16_t cfg) {          // ADS1115 한 번 읽기 (cfg = 채널 설정)
+  Wire.beginTransmission(ADS_ADDR);
+  Wire.write(0x01); Wire.write(cfg >> 8); Wire.write(cfg & 0xFF);
+  Wire.endTransmission();
+  delay(9);
+  Wire.beginTransmission(ADS_ADDR); Wire.write(0x00); Wire.endTransmission();
+  Wire.requestFrom(ADS_ADDR, (uint8_t)2);
+  int16_t raw = (Wire.read() << 8) | Wire.read();
+  service();
+  return raw * LSB;
+}
+
+float readV() { return readCfg(ADS_CFG); }   // A0−A1 (건전지 전압)
+
+// 진단용: 각 입력을 GND 기준으로 따로 읽기 (±2.048V, 단발)
+constexpr uint16_t CFG_A0_GND = 0xC583;   // A0 − GND
+constexpr uint16_t CFG_A1_GND = 0xD583;   // A1 − GND
+float avgCfg(uint16_t cfg, int n) { float s = 0; for (int i = 0; i < n; i++) s += readCfg(cfg); return s / n; }
+
+void groundCheck() {   // gnd: 부하 끈 상태 / 켠 상태에서 A0·A1 을 GND 기준으로 따로 봄
+  Serial.println("GND 점검: A1 이 부하 켰을 때 -0.2V 아래로 내려가면 GND 쪽 선 저항 문제");
+  for (int on = 0; on <= 1; on++) {
+    digitalWrite(LOAD_PIN, on ? HIGH : LOW);
+    if (!waitMs(on ? LOAD_MS : 50)) { digitalWrite(LOAD_PIN, LOW); return; }
+    float a0 = avgCfg(CFG_A0_GND, 3), a1 = avgCfg(CFG_A1_GND, 3), d = avgV(3);
+    Serial.print(on ? "  부하 켬 : " : "  부하 끔 : ");
+    Serial.print("A0-GND "); Serial.print(a0, 4);
+    Serial.print(" V   A1-GND "); Serial.print(a1, 4);
+    Serial.print(" V   A0-A1 "); Serial.print(d, 4); Serial.println(" V");
+  }
+  digitalWrite(LOAD_PIN, LOW);
+}
+
+float avgV(int n) {
+  float s = 0;
+  for (int i = 0; i < n; i++) s += readV();
+  return s / n;
+}
+
+bool i2cFound(uint8_t a) { Wire.beginTransmission(a); return Wire.endTransmission() == 0; }
+
+void inaInit() {
+  inaOk = i2cFound(INA_ADDR);
+  if (!inaOk) return;
+  Wire.beginTransmission(INA_ADDR);
+  Wire.write(0x00); Wire.write(INA_CFG >> 8); Wire.write(INA_CFG & 0xFF);
+  Wire.endTransmission();
+}
+
+float inaAmps() {   // 션트 전압 레지스터 (1 = 10uV) ÷ 0.1Ω
+  Wire.beginTransmission(INA_ADDR); Wire.write(0x01); Wire.endTransmission();
+  Wire.requestFrom(INA_ADDR, (uint8_t)2);
+  int16_t raw = (Wire.read() << 8) | Wire.read();
+  service();
+  return raw * 0.00001 / INA_SHUNT;
+}
+
+float avgInaAmps(int n) {
+  float s = 0;
+  for (int k = 0; k < n; k++) { delay(9); s += inaAmps(); }   // 9ms 마다 새 값
+  return s / n;
+}
+
+// ───────── 재분류 게이트 서보 (v2.13: Timer4 하드웨어 PWM) ─────────
+// D7 = Mega 의 OC4B 핀 → Timer4 가 20ms 마다 정확한 펄스를 만듦
+// (v2.8~2.12 는 프로그램이 직접 펄스를 만들어서, 벨트가 빠를 때 컨베이어 인터럽트가 끼어들어 펄스가 길어짐 → 50도가 90도 가까이 감)
+void gateHwInit() {
+  pinMode(GATE_PIN, OUTPUT); digitalWrite(GATE_PIN, LOW);
+  TCCR4A = _BV(WGM41);                         // 모드 14 (Fast PWM, TOP = ICR4), 처음엔 핀 연결 안 함
+  TCCR4B = _BV(WGM43) | _BV(WGM42) | _BV(CS41);  // 8분주 → 1틱 0.5us
+  ICR4 = 39999;                                // 40000틱 = 20ms
+  OCR4B = 0;
+}
+
+void gateWrite(int angle) {        // 0도 544us ~ 180도 2400us (Servo 라이브러리와 같은 범위)
+  unsigned int us = 544 + (unsigned long)angle * (2400 - 544) / 180;
+  OCR4B = us * 2;
+  TCCR4A |= _BV(COM4B1);                       // 핀에 펄스 내보내기
+}
+
+void gateRelease() {               // 신호 끊기 (떨림 방지)
+  TCCR4A &= ~_BV(COM4B1);
+  digitalWrite(GATE_PIN, LOW);
+}
+
+void gatePulse(int angle) {        // 각도 맞추고 20ms (펄스 한 번) 기다림
+  gateWrite(angle);
+  waitMs(20);
+}
+
+void gateTo(int target) {          // 천천히 이동 → 0.4초 잡아 주고 → 신호 끊기
+  target = constrain(target, 0, 180);
+  while (gateAngle != target && !estop) {
+    int d = target - gateAngle;
+    gateAngle += constrain(d, -GATE_DEG_PER_PULSE, GATE_DEG_PER_PULSE);
+    gatePulse(gateAngle);
+  }
+  for (int k = 0; k < GATE_HOLD_PULSES && !estop; k++) gatePulse(gateAngle);
+  gateRelease();
+  Serial.print("재분류 게이트 g"); Serial.println(gateAngle);
+}
+
+void gateScheduleOpen() {          // 2초 뒤 50도 → 9초 열어 둠 → 0도
+  gateOpenUntil = 0;
+  gateOpenAt = millis() + GATE_DELAY_MS;
+  if (gateOpenAt == 0) gateOpenAt = 1;
+  Serial.print("재분류 게이트: "); Serial.print(GATE_DELAY_MS / 1000.0, 1); Serial.print("초 뒤 50도, ");
+  Serial.print(GATE_OPEN_MS / 1000.0, 1); Serial.println("초 유지");
+}
+
+void gateService() {               // 예약 시각 되면 50도, 열린 뒤 시간 지나면 0도로
+  if (gateOpenAt && (long)(millis() - gateOpenAt) >= 0) {
+    gateOpenAt = 0;
+    gateTo(GATE_RESORT);
+    gateOpenUntil = millis() + GATE_OPEN_MS;
+    if (gateOpenUntil == 0) gateOpenUntil = 1;
+  }
+  if (gateOpenUntil && (long)(millis() - gateOpenUntil) >= 0) { gateOpenUntil = 0; gateTo(GATE_HOME); }
+}
+
+// 센서 4번 읽어 평균 (모터·릴레이 잡음 줄이기)
+int readIR() {
+  long s = 0;
+  for (int k = 0; k < 4; k++) s += analogRead(IR_AO);
+  return s / 4;
+}
+
+bool irStable(bool wantPuck) {
+  unsigned long t0 = millis();
+  while (millis() - t0 < IR_STABLE_MS) {
+    int a = readIR();
+    if (wantPuck ? (a >= irOn) : (a <= irOff)) return false;
+    if (!waitMs(5)) return false;
+  }
+  return true;
+}
+
+void home() {
+  Serial.println("초기화: 실린더 끝까지 올림");
+  upCyl(); waitMs(HOME_MS); stopCyl();
+}
+
+unsigned long lowerUntilContact() {
+  downCyl();
+  unsigned long t0 = millis();
+  int hits = 0;
+  float v = 0;
+  while (millis() - t0 < MAX_DOWN_MS && !estop) {
+    v = readV();
+    if (v > CONTACT_V || v < REV_V) { if (++hits >= HITS) break; }
+    else hits = 0;
+  }
+  if (estop) { stopCyl(); return 0; }
+  if (hits < HITS) {
+    stopCyl();
+    unsigned long t = millis() - t0;
+    upCyl(); waitMs(t + UP_EXTRA_MS); stopCyl();
+    return 0;
+  }
+  unsigned long tc = millis() - t0;
+  waitMs(overMs);
+  stopCyl();
+  Serial.print("접촉 "); Serial.print(tc); Serial.print(" ms  (감지 전압 ");
+  Serial.print(v, 3); Serial.println(" V)");
+  return tc + overMs;
+}
+
+void raise(unsigned long downMs) { upCyl(); waitMs(downMs + UP_EXTRA_MS); stopCyl(); }
+
+const char* measure() {
+  float voc = avgV(10);
+  Serial.print("개방전압 "); Serial.print(voc, 4); Serial.println(" V");
+  if (voc < REV_V)     return "재분류(거꾸로)";
+  if (voc < CONTACT_V) return "재분류(접촉 불량)";
+
+  // 예열 부하: 새 건전지는 처음 부하 때만 전압이 크게 떨어짐 → 한 번 걸었다 빼고 다시 잼
+  digitalWrite(LOAD_PIN, HIGH);
+  bool ok = waitMs(PRE_MS);
+  digitalWrite(LOAD_PIN, LOW);
+  if (!ok || !waitMs(PRE_REST_MS) || estop) return "비상정지";
+  float voc2 = avgV(10);
+  Serial.print("예열 후 개방전압 "); Serial.print(voc2, 4); Serial.println(" V");
+
+  digitalWrite(LOAD_PIN, HIGH);
+  ok = waitMs(LOAD_MS);
+  float vl = ok ? avgV(5) : 0;
+  float va0 = ok ? avgCfg(CFG_A0_GND, 5) : 0;   // v2.6 부하 저항 쪽 전압 (+단자 ~ GND) → 전류 계산용
+  float ina = (ok && inaOk) ? avgInaAmps(5) : 0; // v2.7 INA219 로 잰 전류
+  digitalWrite(LOAD_PIN, LOW);
+  if (!ok || estop) return "비상정지";
+
+  if (vl < 0.05) {   // 부하를 걸었더니 전압이 0 → 내부저항 계산 불가 (inf 방지)
+    Serial.print("부하전압 "); Serial.print(vl, 4);
+    Serial.println(" V → 부하 걸면 전압이 0 (+쪽 브러시/측정선 접촉 또는 완전 방전 의심)");
+    return voc < V_OK ? "전압불량" : "재분류(접촉 불량, 부하전압 0)";
+  }
+  // 전류 = A0-GND ÷ 부하저항 (GND 쪽 선·판 저항이 빠져서 더 정확). 값이 이상하면 예전 방식
+  float iCalc = (va0 > 0.05 && va0 < 2.0) ? va0 / LOAD_OHMS : vl / LOAD_OHMS;
+  float i = iCalc;
+  bool useIna = false;
+  if (inaOk) {
+    if (ina < -0.005) Serial.println("INA219 전류가 마이너스 → Vin+ / Vin− 반대로 꽂힘 (값은 그대로 씀)");
+    ina = fabs(ina);
+    if (ina > 0.005) { i = ina; useIna = true; }
+    else Serial.println("INA219 전류 0 → Vin+/Vin− 배선 확인, 계산 전류 사용");
+  }
+  if (voc2 - vl < 0.003) {   // v2.8 부하를 켰는데 전압이 안 떨어짐 = 부하 길이 끊김 (내부저항 0 → A 로 잘못 나오는 것 방지)
+    Serial.print("부하전압 "); Serial.print(vl, 4);
+    Serial.println(" V → 부하를 켰는데 전압이 안 떨어짐 (INA·10Ω·MOSFET 길 끊김 의심)");
+    return "재분류(부하 안 걸림)";
+  }
+  float ri = (voc2 - vl) / i;
+  Serial.print("부하전압 "); Serial.print(vl, 4);
+  Serial.print(" V  전류 "); Serial.print(i * 1000, 1);
+  Serial.print(useIna ? " mA(INA219)" : " mA(계산)");
+  if (useIna) { Serial.print(" [계산 "); Serial.print(iCalc * 1000, 1); Serial.print("]"); }
+  Serial.print("  내부저항 "); Serial.print(ri, 3); Serial.println(" Ω");
+
+  // v2.15: 개방전압 1.50V 이상 + 부하전압 1.40V 이상 + 내부저항 0.8Ω 이하 = 정상
+  if (voc < V_OK) return "전압불량";                          // 부하 없을 때 1.50V 미만
+  if (ri > RI_CONTACT) return "재분류(접촉 의심)";            // 전압은 좋은데 내부저항이 너무 큼 → 다시 재기
+  if (vl < VL_OK || ri > RI_OK) return "전압불량";            // 부하 걸면 전압이 많이 떨어짐 (힘 없는 건전지)
+  return "정상";
+}
+
+const char* autoCycle() {
+  unsigned long t = millis();
+  float before = avgV(5);
+  Serial.print("시작 전 전압 (헤드 떠 있음) "); Serial.print(before, 3); Serial.println(" V");
+  if (before > CONTACT_V || before < REV_V) {
+    Serial.println("헤드가 떠 있는데 전압이 잡힘 → 배선 확인. 중단");
+    return "중단";
+  }
+  unsigned long down = lowerUntilContact();
+  if (down == 0 && !estop) {
+    Serial.println("접촉 실패 → 한 번 더");
+    down = lowerUntilContact();
+  }
+  if (estop) { Serial.println("결과: 비상정지로 중단"); return "비상정지"; }
+  if (down == 0) { Serial.println("결과: 재분류(접촉 실패)"); return "재분류(접촉 실패)"; }
+
+  waitMs(SETTLE_MS);
+  const char* grade = measure();
+  raise(down);
+  Serial.print("결과: "); Serial.print(grade);
+  Serial.print("   (걸린 시간 "); Serial.print((millis() - t) / 1000.0, 1); Serial.println(" 초)");
+  return grade;
+}
+
+// 결과가 "재분류…" 면 2초 뒤 게이트 50도(9초 유지), 아니면 0도 (벨트 출발 직전에 부름)
+void routeGate(const char* grade) {
+  if (isResort(grade)) {
+    gateScheduleOpen();
+  } else {
+    gateOpenAt = 0;
+    if (gateAngle != GATE_HOME) { gateOpenUntil = 0; gateTo(GATE_HOME); }
+  }
+}
+
+void watch() {
+  for (int k = 0; k < 30; k++) {
+    Serial.print("전압 "); Serial.print(readV(), 3);
+    Serial.print(" V   센서 "); Serial.println(readIR());
+    if (!waitMs(90)) return;
+  }
+}
+
+// ───────── 자동 라인: 벨트 → 감지 → 멈춤 → 측정 → 다시 출발 ─────────
+void autoStep() {
+  if (estop) { autoMode = false; Serial.println("비상정지 → 자동 모드 끔"); return; }
+  if (waitLeave) {
+    if (irStable(false)) { waitLeave = false; Serial.println("빈 벨트 확인 → 퍽 기다리는 중"); return; }
+    static unsigned long lastMsg = 0;
+    if (millis() - lastMsg >= 1000) {
+      lastMsg = millis();
+      Serial.print("빈 벨트 기다리는 중... 센서 "); Serial.print(readIR());
+      Serial.print(" (");  Serial.print(irOff); Serial.println("보다 커야 함. 퍽이 없는데 계속 뜨면 cal)");
+    }
+    return;
+  }
+  if (!irStable(true)) return;
+
+  if (yoloResort) {                    // YOLO 에서 이미 재분류 → 멈추지 않고 측정 건너뜀, IR 지나고 2초 뒤 게이트
+    yoloResort = false;
+    puckCount++;
+    Serial.print("--- 퍽 #"); Serial.print(puckCount); Serial.println(" 통과 — YOLO 재분류라 측정 건너뜀 ---");
+    gateScheduleOpen();
+    setSpeed(SPD_RESORT, RESORT_SPEED_MS, "재분류 → 게이트");
+    waitLeave = true;
+    return;
+  }
+  if (yoloNg) {                        // YOLO 외관불량 → 멈추지 않고 측정 건너뜀, 바로 불량으로
+    yoloNg = false;
+    puckCount++;
+    Serial.print("--- 퍽 #"); Serial.print(puckCount); Serial.println(" 통과 — YOLO 외관불량이라 측정 건너뜀 ---");
+    Serial.println("결과: 외관불량(YOLO)");
+    routeGate("외관불량");               // 게이트 열려 있으면 닫기
+    setSpeed(SPD_AFTER_OK, AFTER_OK_MS, "외관불량 → 로봇팔2");
+    waitLeave = true;
+    return;
+  }
+
+  if (posMs) waitMs(posMs);           // 헤드 밑 중앙까지 조금 더
+  beltRun = false; service();          // 벨트 멈춤
+  puckCount++;
+  Serial.print("--- 퍽 #"); Serial.print(puckCount); Serial.println(" 도착, 벨트 멈춤 ---");
+  if (!waitMs(STOP_WAIT_MS)) return;
+  const char* grade = autoCycle();
+  if (estop) return;
+  routeGate(grade);
+  if (isResort(grade)) setSpeed(SPD_RESORT, RESORT_SPEED_MS, "재분류 → 게이트");   // YOLO 재분류와 같은 13초
+  else setSpeed(SPD_AFTER_OK, AFTER_OK_MS, "정상·불량 → 로봇팔2");
+  waitLeave = true;
+  beltRun = true;
+  Serial.println("벨트 다시 출발");
+}
+
+// ───────── 센서 기준값 잡기 ─────────
+// 일정 시간 동안 센서 최소·최대·평균
+void sampleIR(unsigned long ms, int &mn, int &mx, long &avg) {
+  mn = 1023; mx = 0; long s = 0; long n = 0;
+  unsigned long t0 = millis();
+  while (millis() - t0 < ms && !estop) {
+    int a = readIR();
+    if (a < mn) mn = a;
+    if (a > mx) mx = a;
+    s += a; n++;
+    waitMs(5);
+  }
+  avg = n ? s / n : 0;
+}
+
+void calEmpty() {   // cal: 빈 벨트를 돌리면서 2초
+  bool was = beltRun;
+  beltRun = true;
+  Serial.println("빈 벨트 재는 중 (벨트 돌림, 퍽 치우세요)...");
+  waitMs(DRIVER_STARTUP_MS + RAMP_MS + 200);
+  int mn, mx; long avg;
+  sampleIR(2000, mn, mx, avg);
+  beltRun = was;
+  calEmptyMin = mn;
+  Serial.print("빈 벨트: 최소 "); Serial.print(mn); Serial.print("  최대 "); Serial.print(mx);
+  Serial.print("  평균 "); Serial.println(avg);
+  Serial.println("이제 퍽을 센서 앞에 두고 calp");
+}
+
+void calPuck() {    // calp: 퍽을 센서 앞에 둔 채 1초 (벨트 멈춤)
+  if (calEmptyMin < 0) { Serial.println("먼저 cal (빈 벨트)"); return; }
+  bool was = beltRun;
+  beltRun = false; service();
+  int mn, mx; long avg;
+  sampleIR(1000, mn, mx, avg);
+  beltRun = was;
+  Serial.print("퍽 있음: 최소 "); Serial.print(mn); Serial.print("  최대 "); Serial.print(mx);
+  Serial.print("  평균 "); Serial.println(avg);
+  int gap = calEmptyMin - mx;
+  if (gap < 30) {
+    Serial.println("빈 벨트와 퍽 값 차이가 너무 작음 → 센서 높이·각도 조정 필요. 기준값 안 바꿈");
+    return;
+  }
+  irOn  = mx + gap / 3;            // 퍽 최대값보다 조금 위
+  irOff = calEmptyMin - gap / 3;   // 빈 벨트 최소값보다 조금 아래
+  Serial.print("새 기준: 퍽 있음 < "); Serial.print(irOn);
+  Serial.print("   퍽 없음 > "); Serial.println(irOff);
+}
+
+// ───────── 명령 ─────────
+void status() {
+  Serial.print("자동 "); Serial.print(autoMode ? "ON" : "OFF");
+  Serial.print("  벨트 "); Serial.print(beltRun ? "ON" : "OFF");
+  Serial.print("  방향 "); Serial.print(reverse ? "역방향" : "정방향");
+  Serial.print("  속도 "); Serial.print(stepUs); Serial.print(" us");
+  Serial.print("  위치보정 "); Serial.print(posMs); Serial.print(" ms");
+  Serial.print("  센서기준 "); Serial.print(irOn); Serial.print("/"); Serial.print(irOff);
+  Serial.print("  누름 "); Serial.print(overMs); Serial.print(" ms");
+  Serial.print("  조명 "); Serial.print(lightOn ? "켜짐 " : "꺼짐 "); Serial.print(lightLevel);
+  Serial.print("  게이트 g"); Serial.println(gateAngle);
+}
+
+void help() {
+  Serial.println("[라인] p=자동 라인 시작  x=모두 정지  i=상태  reset=비상정지 해제");
+  Serial.println("[벨트] 1=켜기  0=끄기  f/b=정/역방향  숫자=속도(30~5000, 클수록 느림)  pos200=감지 후 200ms 더 감");
+  Serial.println("[센서] cal=빈 벨트 재기  calp=퍽 놓고 재기(기준 자동 설정)  ir 180 230=직접 설정  (1 켜고 w로 값 보기)");
+  Serial.println("[측정] over450=더 누르는 시간  a=1회  a5=5회  v=전압  w=전압·센서 3초  m=측정만  d/u=실린더 0.5초  h=실린더 초기화");
+  Serial.println("[게이트] 재분류면 (측정 끝나고 벨트 출발 / YOLO 재분류는 IR 지난 뒤) 2초 뒤 50도 → 9초 유지 → 0도, 벨트 50 은 13초  g50 / g0 = 직접 각도");
+  Serial.println("[YOLO] yok=정상 → 50us 로 측정기까지 / yng=외관불량 → 측정 건너뛰고 불량으로 / yre=재분류 → 측정 건너뛰고 IR 지난 뒤 2초에 게이트  (평소 200us, 로봇팔2 쪽 200us, 재분류 50us)");
+  Serial.println("[조명] l100=밝기(0~255)  l+20 / l-20  lon / loff");
+  Serial.println("[진단] L=실린더로 눌러 부하 10초  LL=부하만 10초 (홀더 직접 연결)  gnd=실린더로 눌러 A0·A1 을 GND 기준으로 따로 보기");
+}
+
+void handle(String c) {
+  if (c == "x") {                      // 모두 정지 (v2.14: 속도·YOLO 표시·게이트 예약도 취소, 게이트 0도로)
+    autoMode = false; beltRun = false; stopCyl(); digitalWrite(LOAD_PIN, LOW);
+    speedBackAt = 0; stepUs = SPD_BASE; yoloResort = false; yoloNg = false;
+    gateOpenAt = 0; gateOpenUntil = 0;
+    if (gateAngle != GATE_HOME) gateTo(GATE_HOME);
+    Serial.println("모두 정지");
+    return;
+  }
+  if (c == "i") { status(); return; }
+  if (c == "?") { help(); return; }
+  if (c == "reset") {
+    if (digitalRead(BUTTON_PIN) == HIGH) Serial.println("버튼이 아직 눌려 있음");
+    else { estop = false; Serial.println("비상정지 해제"); }
+    return;
+  }
+  if (estop) { Serial.println("비상정지 중 (버튼 풀고 reset)"); return; }
+
+  if (c == "lon")  { lightOn = true;  applyLight(); Serial.println("조명 켜짐"); return; }
+  if (c == "loff") { lightOn = false; applyLight(); Serial.println("조명 꺼짐"); return; }
+  if (c[0] == 'l' && c.length() > 1 && (isDigit(c[1]) || c[1] == '+' || c[1] == '-')) {
+    long v = (c[1] == '+' || c[1] == '-') ? (long)lightLevel + (c[1] == '+' ? 1 : -1) * c.substring(2).toInt()
+                                          : c.substring(1).toInt();
+    lightLevel = constrain(v, 0L, 255L); lightOn = true; applyLight();
+    Serial.print("조명 밝기 "); Serial.println(lightLevel);
+    return;
+  }
+  if (c == "yok") { yoloResort = false; yoloNg = false; setSpeed(SPD_TO_STATION, 0, "YOLO 정상 → 전압측정기"); return; }
+  if (c == "yng") { yoloResort = false; yoloNg = true; setSpeed(SPD_TO_STATION, 0, "YOLO 외관불량 → 측정 건너뛰고 불량으로"); return; }
+  if (c == "yre") {
+    yoloNg = false;
+    yoloResort = true;                        // 게이트는 퍽이 측정기 IR 을 지나고 2초 뒤에 작동
+    setSpeed(SPD_RESORT, 0, "YOLO 재분류 → 측정 건너뛰고 게이트");
+    return;
+  }
+  if (c == "p") {
+    stepUs = SPD_BASE; speedBackAt = 0; yoloResort = false; yoloNg = false;
+    autoMode = true; waitLeave = true; beltRun = true;   // 빈 벨트를 먼저 확인한 뒤 감지 시작
+    Serial.println("자동 라인 시작 (x로 정지)");
+    return;
+  }
+  if (c == "cal")  { if (autoMode) { Serial.println("x로 자동 끄고 하세요"); return; } calEmpty(); return; }
+  if (c == "calp") { if (autoMode) { Serial.println("x로 자동 끄고 하세요"); return; } calPuck(); return; }
+  if (c.startsWith("ir ")) {
+    int sp = c.indexOf(' ', 3);
+    int on = c.substring(3, sp).toInt(), off = c.substring(sp + 1).toInt();
+    if (sp < 0 || on <= 0 || off <= on) { Serial.println("예: ir 180 230 (앞이 작아야 함)"); return; }
+    irOn = on; irOff = off; status(); return;
+  }
+  if (c == "1") { beltRun = true;  status(); return; }
+  if (c == "0") { beltRun = false; status(); return; }
+  if (c == "f") { setDir(false); status(); return; }
+  if (c == "b") { setDir(true);  status(); return; }
+  if (c.startsWith("over")) { overMs = constrain(c.substring(4).toInt(), 0, 1500); status(); return; }
+  if (c.startsWith("pos")) { posMs = constrain(c.substring(3).toInt(), 0, 3000); status(); return; }
+  if (isDigit(c[0])) {
+    long v = c.toInt();
+    if (v < (long)MIN_US || v > (long)MAX_US) { Serial.println("속도는 30 ~ 5000"); return; }
+    stepUs = v; status(); return;
+  }
+
+  if (autoMode) { Serial.println("자동 모드 중 (x로 끄고 하세요)"); return; }
+  if (c == "a")  { routeGate(autoCycle()); return; }
+  if (c == "a5") { for (int k = 0; k < 5 && !estop; k++) { routeGate(autoCycle()); waitMs(1000); } return; }
+  if (c.startsWith("g") && c.length() > 1 && isDigit(c[1])) { gateOpenAt = 0; gateOpenUntil = 0; gateTo(c.substring(1).toInt()); return; }
+  if (c == "v")  { Serial.print("전압: "); Serial.print(avgV(10), 4); Serial.println(" V"); return; }
+  if (c == "w")  { watch(); return; }
+  if (c == "m")  { Serial.print("결과: "); Serial.println(measure()); return; }
+  if (c == "gnd") {   // 실린더로 눌러 고정한 채 GND 점검 → 끝나면 올림
+    unsigned long down = lowerUntilContact();
+    if (down == 0) { Serial.println("접촉 못 함 — 퍽 위치 확인"); return; }
+    waitMs(SETTLE_MS);
+    groundCheck();
+    raise(down);
+    return;
+  }
+  if (c == "LL") {   // 진단: 실린더 안 쓰고 부하만 10초 (홀더·클립으로 직접 연결했을 때)
+    Serial.print("  개방전압 "); Serial.print(avgV(10), 4); Serial.println(" V");
+    Serial.println("부하 10초 켬 — 멀티미터로 재 보세요");
+    digitalWrite(LOAD_PIN, HIGH);
+    for (int k = 0; k < 20 && !estop; k++) {
+      float vl = avgV(3);
+      Serial.print("  ADS "); Serial.print(vl, 4); Serial.print(" V  (계산 전류 ");
+      Serial.print(vl / LOAD_OHMS * 1000, 0); Serial.println(" mA)");
+      waitMs(500);
+    }
+    digitalWrite(LOAD_PIN, LOW);
+    Serial.println("부하 끔");
+    return;
+  }
+  if (c == "L")  {   // 진단: 실린더로 눌러 고정 → 부하 10초 켜 두고 0.5초마다 ADS 전압 표시 → 그동안 멀티미터로 재서 비교
+    if (autoMode) { Serial.println("x로 자동 끄고 하세요"); return; }
+    Serial.println("진단 L: 실린더로 누른 채 부하 10초 — 그동안 멀티미터로 재 보세요");
+    unsigned long down = lowerUntilContact();
+    if (down == 0) { Serial.println("접촉 못 함 — 퍽 위치 확인"); return; }
+    Serial.print("  개방전압 "); Serial.print(avgV(10), 4); Serial.println(" V");
+    digitalWrite(LOAD_PIN, HIGH);
+    for (int k = 0; k < 20 && !estop; k++) {
+      float vl = avgV(3);
+      Serial.print("  ADS "); Serial.print(vl, 4); Serial.print(" V  (계산 전류 ");
+      Serial.print(vl / LOAD_OHMS * 1000, 0); Serial.println(" mA)");
+      waitMs(500);
+    }
+    digitalWrite(LOAD_PIN, LOW);
+    Serial.println("부하 끔 → 실린더 올림");
+    raise(down);
+    return;
+  }
+  if (c == "d")  { downCyl(); waitMs(500); stopCyl(); Serial.println("내림 0.5초"); return; }
+  if (c == "u")  { upCyl();   waitMs(500); stopCyl(); Serial.println("올림 0.5초"); return; }
+  if (c == "h")  { home(); return; }
+  Serial.println("모르는 명령 (?로 도움말)");
+}
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  // 컨베이어
+  digitalWrite(STEP_PIN, HIGH); pinMode(STEP_PIN, OUTPUT);
+  pinMode(DIR_PIN, OUTPUT); setDir(DEFAULT_REVERSE);
+  digitalWrite(RELAY_PIN, LOW); pinMode(RELAY_PIN, OUTPUT);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(LED_BUILTIN, OUTPUT);
+  motorStop();
+  timerInit();
+  // 측정
+  pinMode(LOAD_PIN, OUTPUT); digitalWrite(LOAD_PIN, LOW);
+  pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT); stopCyl();
+
+  lastButton = digitalRead(BUTTON_PIN) == HIGH;
+  estop = lastButton;
+  Serial.println("측정 스테이션 + 컨베이어 v2.15");
+  inaInit();
+  Serial.print("ADS1115 0x48 : "); Serial.println(i2cFound(ADS_ADDR) ? "OK" : "없음 ← SDA/SCL·전원 확인");
+  Serial.print("INA219  0x40 : "); Serial.println(inaOk ? "OK (전류 직접 측정)" : "없음 → 계산 전류 사용 (SDA/SCL·VCC·점퍼 확인)");
+  ring.begin(); applyLight();
+  Serial.print("조명 (D8) 켜짐, 밝기 "); Serial.println(lightLevel);
+  gateHwInit();
+  for (int k = 0; k < GATE_HOLD_PULSES; k++) gatePulse(GATE_HOME);   // 시작하면 0도로
+  gateRelease();
+  Serial.print("재분류 게이트 (D7) g"); Serial.println(GATE_HOME);
+  if (estop) Serial.println("⚠ 비상정지 눌린 상태로 시작함");
+  home();
+  help();
+  status();
+}
+
+void loop() {
+  while (Serial.available()) {
+    char ch = Serial.read();
+    if (ch == '\n') { inLine.trim(); if (inLine.length()) handle(inLine); inLine = ""; }
+    else if (inLine.length() < 30) inLine += ch;
+  }
+  service();
+  gateService();
+  speedService();
+  if (autoMode) autoStep();
+}

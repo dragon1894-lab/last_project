@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGV 지게차 3D</title>
+<style>
+/* 레이아웃: 왼쪽 3D, 오른쪽 조절판 + 만드는 법 */
+:root{--bg:#eef1f5;--panel:#ffffff;--ink:#16202b;--muted:#5b6777;--rule:#d9dee6;--accent:#1b5fd1;--scene:#e4e9f0;--tag:#ffffffee;--warn:#a86a12}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--scene:#1b222c;--tag:#19202aee;--warn:#e2a64a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--scene:#1b222c;--tag:#19202aee;--warn:#e2a64a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.app{display:grid;grid-template-columns:1fr 340px;height:100%}
+#view{position:relative;min-width:0;min-height:380px;overflow:hidden}
+#view canvas{display:block}
+.tag{position:absolute;transform:translate(-50%,-120%);background:var(--tag);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
+.tag::after{content:"";position:absolute;left:50%;bottom:-5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--accent)}
+#status{position:absolute;left:12px;top:12px;background:var(--panel);border:1px solid var(--rule);padding:6px 12px;border-radius:8px;font-weight:700}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:6px}
+aside{background:var(--panel);border-left:1px solid var(--rule);padding:16px;overflow-y:auto}
+h1{font-size:17px;margin:0 0 4px}
+h2{font-size:13px;margin:16px 0 6px;color:var(--muted)}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.ctl{margin:0 0 10px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.btns{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap}
+button{flex:1;padding:7px 4px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;cursor:pointer;font-family:inherit}
+button.on{background:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ol,ul{padding-left:20px;margin:0;font-size:13px}
+li{margin:3px 0}
+.row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--rule);font-size:13px}
+.row span:last-child{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.warn{color:var(--warn);font-weight:700}
+@media (max-width:780px){.app{grid-template-columns:1fr;grid-template-rows:58vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--rule)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="view"><div id="status">준비</div><div class="hint">드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 이동</div></div>
+  <aside>
+    <h1>AGV 지게차 (앞에 붙이는 리프트)</h1>
+    <p class="sub">차는 그대로 두고 앞 범퍼에 <b>L자 브래킷 → 마스트(레일 2개) → 캐리지 + 포크</b>를 붙임. SG90이 톱니바퀴(피니언)로 톱니 막대(랙)를 밀어 포크를 25mm 올림. 단위 mm</p>
+
+    <div class="btns">
+      <button id="b-play" class="on">자동 재생</button>
+      <button id="b-up">포크 올리기</button>
+      <button id="b-down">포크 내리기</button>
+    </div>
+    <div class="ctl"><label for="ex">분해 보기 <b id="ex-v"></b></label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
+    <div class="btns"><button id="v-iso">비스듬히</button><button id="v-side">옆</button><button id="v-front">앞</button><button id="v-back">뒤 (서보)</button></div>
+    <label class="chk"><input type="checkbox" id="c-tag" checked> 이름표</label>
+    <label class="chk"><input type="checkbox" id="c-pallet" checked> 팔레트 + 건전지</label>
+
+    <h2>붙이는 방법</h2>
+    <ul>
+      <li><b>L자 브래킷:</b> 차체 앞쪽 위에 놓고, 차체에 원래 뚫린 구멍에 <b>M3 볼트 2개</b>로 고정. 구멍이 안 맞으면 브래킷에 긴 구멍을 내거나 <b>케이블 타이</b>로 묶기</li>
+      <li><b>마스트:</b> 브래킷의 세로판 앞면에 볼트나 본드로 고정</li>
+      <li>바닥의 <b>적외선 센서 앞을 가리지 않게</b> 브래킷은 차체 위에만 붙임</li>
+    </ul>
+
+    <h2>만드는 순서</h2>
+    <ol>
+      <li>레일 2개: 홈이 안쪽을 보는 ㄷ자 막대 (3D 출력, 또는 우드락 3겹)</li>
+      <li>캐리지: 양옆 돌기가 레일 홈에 들어가는 판. 아래에 포크 2개를 붙임</li>
+      <li>포크: 길이 60, 폭 6, 두께 4 (아크릴·아이스크림 막대·3D 출력)</li>
+      <li>랙(톱니 막대)을 캐리지 뒤에 세로로 붙임</li>
+      <li>SG90을 마스트 위쪽 뒤판에 고정하고 피니언(톱니바퀴)을 혼에 붙여 랙에 맞물림</li>
+      <li>SG90 선을 ESP32 보드의 서보 포트(또는 GPIO + 5V)에 연결</li>
+      <li>차 뒤쪽에 <b>M6 너트 무게추</b> (짐 때문에 앞으로 쏠리지 않게)</li>
+      <li>팔레트: 우드락 판 아래에 다리 3줄을 붙여 포크가 들어갈 틈을 만듦</li>
+    </ol>
+
+    <h2>움직이는 순서</h2>
+    <ol>
+      <li>선을 따라 도크로 가서 포크를 팔레트 밑에 넣음 (정지선에서 멈춤)</li>
+      <li>로봇팔이 A등급 건전지를 팔레트에 놓음</li>
+      <li>신호(Wi-Fi)를 받으면 SG90이 포크를 들어 올림</li>
+      <li>선을 따라 A 창고로 가서 내려놓고 뒤로 빠짐</li>
+    </ol>
+
+    <h2>치수</h2>
+    <div class="row"><span>포크 들림</span><span>25 (SG90 180°)</span></div>
+    <div class="row"><span>피니언 반지름</span><span>8</span></div>
+    <div class="row"><span>포크 길이 / 간격</span><span>60 / 35</span></div>
+    <div class="row"><span>마스트 높이</span><span>약 110</span></div>
+    <div class="row"><span>팔레트 / 다리 높이</span><span>70 × 70 / 12</span></div>
+    <p class="sub" style="margin-top:8px"><span class="warn">차 크기는 흔한 소형 스마트카 기준 추정값</span>(150 × 110, 바퀴 Ø65). 실제 차를 재서 브래킷 구멍 위치와 높이를 맞추세요.</p>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css('--scene') || '#e4e9f0');
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 4000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8090a0, 0.85));
+const dl = new THREE.DirectionalLight(0xffffff, 0.7); dl.position.set(200, 350, 250); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.3); dl2.position.set(-250, 150, -200); scene.add(dl2);
+
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.55, metalness:.05}, o));
+const box = (w, h, d, m, x=0, y=0, z=0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
+const cylZ = (r, len, m, x, y, z, seg=28) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); return o; };
+const mAcr = M(0x2f3a48, {roughness:.3}), mWheel = M(0x1b1d21, {roughness:.9}), mHub = M(0xf2c230), mMotor = M(0xf0c419);
+const mPCB = M(0x1e5aa8), mBat = M(0x30343a), mPLA = M(0xe9e4d8), mPLA2 = M(0xf08a3c), mServo = M(0x2f6fd0), mSteel = M(0x9aa0a8, {metalness:.6, roughness:.35});
+const mFoam = M(0xf7f7f2), mCell = M(0x24418a, {metalness:.3, roughness:.35}), mTape = M(0x111111, {roughness:.95});
+
+// 바닥 + 라인
+scene.add(box(1400, 4, 600, M(0xcfd5dd, {roughness:.95}), 0, -2, 0));
+scene.add(box(1300, .6, 18, mTape, 0, .3, 0));
+scene.add(box(18, .6, 120, mTape, 285, .3, 0));                      // 도크 정지선
+
+// ---- 차 ----
+const car = new THREE.Group(); scene.add(car);
+const H0 = 35;                                                      // 차체판 높이
+car.add(box(150, 3, 110, mAcr, 0, H0, 0));
+for (const x of [-45, 45]) for (const s of [-1, 1]){
+  car.add(cylZ(32.5, 26, mWheel, x, 32.5, s * 70));
+  car.add(cylZ(10, 27, mHub, x, 32.5, s * 70));
+  car.add(box(46, 20, 22, mMotor, x, 24, s * 40));
+}
+car.add(box(55, 4, 45, mPCB, -10, H0 + 10, 0));                     // ESP32 보드
+car.add(box(10, 4, 10, M(0x111111), 0, H0 + 14, -12));
+for (let i = 0; i < 4; i++) car.add(box(2, 8, 2, mSteel, -10 + (i % 2 ? 24 : -24), H0 + 5, i < 2 ? 18 : -18));
+car.add(box(40, 18, 60, mBat, -55, H0 + 11, 0));                    // 배터리 홀더
+const ir = new THREE.Group(); car.add(ir);
+ir.add(box(14, 2, 80, mPCB, 66, 12, 0));
+for (let i = 0; i < 5; i++) ir.add(box(4, 3, 5, M(0x111111), 66, 10, -28 + i * 14));
+ir.add(box(4, 22, 4, mSteel, 66, 23, 30)); ir.add(box(4, 22, 4, mSteel, 66, 23, -30));
+const cw = new THREE.Group(); car.add(cw);                           // 무게추
+for (const z of [-14, 0, 14]) cw.add(cylZ(5.5, 5, mSteel, -70, H0 + 6, z, 6));
+
+// ---- 리프트 ----
+const lift = new THREE.Group(); car.add(lift);
+// L자 브래킷: 차체 위 가로판 + 앞 세로판
+const brk = new THREE.Group(); lift.add(brk);
+brk.add(box(26, 4, 80, mPLA2, 64, H0 + 3.5, 0));
+brk.add(box(5, 34, 80, mPLA2, 79.5, H0 + 17, 0));
+for (const z of [-25, 25]) brk.add(cylZ(1.6, 1, mSteel, 0, 0, 0).translateZ(0)) ;
+const bolts = new THREE.Group(); brk.add(bolts);
+for (const z of [-25, 25]){ const b = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 14, 12), mSteel); b.position.set(62, H0 + 1, z); bolts.add(b); const hd = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 2, 16), mSteel); hd.position.set(62, H0 + 6.5, z); bolts.add(hd); }
+// 마스트 (레일 2개 + 위 가로대 + 서보 판)
+const mast = new THREE.Group(); lift.add(mast);
+const RAIL_Z = 32, RAIL_Y0 = 6, RAIL_Y1 = 116;
+for (const s of [-1, 1]){
+  mast.add(box(8, RAIL_Y1 - RAIL_Y0, 3, mPLA, 86, (RAIL_Y0 + RAIL_Y1) / 2, s * (RAIL_Z + 3.5)));   // 바깥벽
+  mast.add(box(3, RAIL_Y1 - RAIL_Y0, 8, mPLA, 83.5, (RAIL_Y0 + RAIL_Y1) / 2, s * RAIL_Z));          // 뒷벽
+  mast.add(box(3, RAIL_Y1 - RAIL_Y0, 3, mPLA, 88.5, (RAIL_Y0 + RAIL_Y1) / 2, s * (RAIL_Z - 2.5)));  // 앞 턱
+}
+mast.add(box(8, 6, RAIL_Z * 2 + 10, mPLA, 86, RAIL_Y1 + 3, 0));
+mast.add(box(3, 40, 40, mPLA, 80.5, 92, 0));                         // 서보 판 (뒤)
+const servo = new THREE.Group(); mast.add(servo);
+servo.add(box(12, 22.5, 23, mServo, 73, 88, 0));
+servo.add(box(12, 2.5, 32, mServo, 73, 96, 0));
+const pinion = new THREE.Group(); servo.add(pinion); pinion.position.set(81.5, 80, 0);
+const pin = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 6, 20), M(0xffffff)); pin.rotation.z = Math.PI / 2; pin.rotation.y = Math.PI / 2; pinion.add(pin);
+for (let i = 0; i < 12; i++){ const t = box(3, 2.4, 6, M(0xdddddd)); const a = i / 12 * Math.PI * 2; t.position.set(Math.cos(a) * 8.6, Math.sin(a) * 8.6, 0); t.rotation.z = a; pinion.add(t); }
+// 캐리지 + 포크 + 랙 (위아래로 움직임)
+const carr = new THREE.Group(); lift.add(carr);
+carr.add(box(4, 30, RAIL_Z * 2 + 4, mPLA2, 92, 15, 0));
+for (const s of [-1, 1]) carr.add(box(5, 26, 4, mPLA2, 87.5, 15, s * RAIL_Z));   // 레일 홈에 들어가는 돌기
+const FORK_Z = 17.5;
+for (const s of [-1, 1]){
+  carr.add(box(4, 30, 6, mSteel, 95, 15, s * FORK_Z));
+  carr.add(box(60, 4, 6, mSteel, 126, 2, s * FORK_Z));
+}
+const rack = new THREE.Group(); carr.add(rack);
+rack.add(box(3, 70, 6, M(0xffffff), 91.5, 30 + 35, 0));
+for (let i = 0; i < 22; i++) rack.add(box(2, 1.6, 6, M(0xdddddd), 89.6, 31.5 + i * 3.2, 0));
+
+// ---- 팔레트 + 건전지 ----
+const pallet = new THREE.Group(); scene.add(pallet);
+pallet.add(box(70, 5, 70, mFoam, 0, 14.5, 0));
+for (const [z, w] of [[0, 10], [-32, 6], [32, 6]]) pallet.add(box(70, 12, w, mFoam, 0, 6, z));
+for (let i = 0; i < 5; i++){ const c = new THREE.Mesh(new THREE.CylinderGeometry(7.25, 7.25, 50.5, 24), mCell); c.position.set(-20 + (i % 3) * 20, 17 + 25.25, i < 3 ? -12 : 12); pallet.add(c); }
+pallet.add(box(70, 3, 3, M(0xd0d0c8), 0, 18.5, 35.5)); pallet.add(box(70, 3, 3, M(0xd0d0c8), 0, 18.5, -35.5));
+const PAL_X0 = 330;
+
+// ---- 이름표 ----
+const W = o => o.getWorldPosition(V());
+const tags = [
+  {t:'L자 브래킷 (M3 2개로 차체에)', at:() => W(brk).add(V(64, H0 + 6, 40))},
+  {t:'마스트 레일 2개', at:() => W(lift).add(V(86, RAIL_Y1 + 6, RAIL_Z + 4))},
+  {t:'SG90 + 피니언', at:() => W(servo).add(V(73, 100, 14))},
+  {t:'랙 (톱니 막대)', at:() => W(rack).add(V(91, 95, -4))},
+  {t:'캐리지', at:() => W(carr).add(V(93, 30, -RAIL_Z))},
+  {t:'포크 2개', at:() => W(carr).add(V(150, 4, FORK_Z))},
+  {t:'팔레트 (다리 3줄)', at:() => W(pallet).add(V(0, 18, 36)), show:() => pallet.visible},
+  {t:'적외선 센서 (가리지 않게)', at:() => W(car).add(V(66, 10, 40))},
+  {t:'ESP32 보드', at:() => W(car).add(V(-10, H0 + 14, 22))},
+  {t:'무게추 (M6 너트)', at:() => W(cw).add(V(-70, H0 + 10, 0))},
+];
+tags.forEach(g => { g.el = document.createElement('div'); g.el.className = 'tag'; g.el.textContent = g.t; view.appendChild(g.el); });
+
+// ---- 동작 ----
+const LIFT = 25;
+let lift01 = 0, liftTarget = 0, auto = true, phase = 0, phT = 0, carried = false, ex = 0;
+const CAR_DOCK = PAL_X0 - 126;                   // 포크 가운데가 팔레트 가운데에 오는 차 위치
+const PH = [
+  {name:'도크로 이동, 포크를 팔레트 밑으로', T:2.6},
+  {name:'건전지 적재 완료 → 포크 올림', T:1.4},
+  {name:'A 창고로 이동', T:2.6},
+  {name:'포크 내림', T:1.2},
+  {name:'뒤로 빠짐', T:1.6},
+  {name:'처음 위치로', T:.8},
+];
+function ease(k){ return k * k * (3 - 2 * k); }
+function step(dt){
+  if (auto){
+    phT += dt;
+    if (phT >= PH[phase].T){ phT = 0; phase = (phase + 1) % PH.length; if (phase === 0){ pallet.position.set(PAL_X0, 0, 0); carried = false; } }
+    const k = ease(Math.min(1, phT / PH[phase].T));
+    if (phase === 0){ car.position.x = -120 + (CAR_DOCK + 120) * k; liftTarget = 0; }
+    if (phase === 1){ liftTarget = 1; carried = true; }
+    if (phase === 2){ car.position.x = CAR_DOCK - 340 * k; }
+    if (phase === 3){ liftTarget = 0; }
+    if (phase === 4){ carried = false; car.position.x = CAR_DOCK - 340 - 130 * k; }
+    if (phase === 5){ car.position.x = -120; }
+    $('status').textContent = PH[phase].name;
+  }
+  lift01 += Math.sign(liftTarget - lift01) * Math.min(Math.abs(liftTarget - lift01), dt / 1.0);
+}
+function pose(){
+  const y = lift01 * LIFT;
+  carr.position.set(ex * 30, y, 0);
+  pinion.rotation.z = -lift01 * Math.PI;         // 180° 돌면 25mm (반지름 8)
+  brk.position.y = -ex * 25; mast.position.x = ex * 12; servo.position.x = -ex * 25; rack.position.x = ex * 10;
+  if (carried){ pallet.position.set(car.position.x + 126 + ex * 30, Math.max(0, y + 4 - 12), 0); }   // 포크 윗면이 팔레트 판 밑(12)에 닿은 뒤부터 함께 올라감
+  else if (!auto) pallet.position.y = 0;
+}
+
+$('b-play').onclick = () => { auto = !auto; $('b-play').classList.toggle('on', auto); if (!auto) $('status').textContent = '수동'; };
+$('b-up').onclick = () => { auto = false; $('b-play').classList.remove('on'); car.position.x = CAR_DOCK; pallet.position.set(PAL_X0, 0, 0); carried = true; liftTarget = 1; $('status').textContent = '포크 올림 (수동)'; };
+$('b-down').onclick = () => { auto = false; $('b-play').classList.remove('on'); liftTarget = 0; $('status').textContent = '포크 내림 (수동)'; };
+$('ex').addEventListener('input', () => { ex = +$('ex').value; $('ex-v').textContent = Math.round(ex * 100) + '%'; });
+$('c-pallet').addEventListener('change', e => pallet.visible = e.target.checked);
+$('ex').dispatchEvent(new Event('input'));
+const tgtOf = () => V(car.position.x + 60, 40, 0);
+function setView(off){ const t = tgtOf(); camera.position.copy(t.clone().add(off)); controls.target.copy(t); controls.update(); }
+$('v-iso').onclick = () => setView(V(230, 200, 300));
+$('v-side').onclick = () => setView(V(0, 40, 420));
+$('v-front').onclick = () => setView(V(420, 60, 0));
+$('v-back').onclick = () => setView(V(-120, 160, 160));
+car.position.x = -120; pallet.position.set(PAL_X0, 0, 0);
+camera.position.set(260, 420, 720); controls.target.set(60, 30, 0); controls.update();
+
+function resize(){ const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const v = V(0, 0, 0); let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  step(dt); pose(); controls.update(); renderer.render(scene, camera);
+  const w = view.clientWidth, h = view.clientHeight, on = $('c-tag').checked;
+  tags.forEach(g => {
+    const vis = on && (!g.show || g.show());
+    if (!vis){ g.el.style.display = 'none'; return; }
+    v.copy(g.at()).project(camera);
+    g.el.style.display = v.z < 1 ? '' : 'none';
+    g.el.style.left = ((v.x + 1) / 2 * w) + 'px'; g.el.style.top = ((1 - v.y) / 2 * h) + 'px';
+  });
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

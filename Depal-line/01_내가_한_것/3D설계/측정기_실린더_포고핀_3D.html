@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실린더 포고핀 측정기</title>
+<style>
+/* 레이아웃: 왼쪽 3D, 오른쪽 조절판 + 만드는 순서 */
+:root{--bg:#eef1f5;--panel:#ffffff;--ink:#16202b;--muted:#5b6777;--rule:#d9dee6;--accent:#1b5fd1;--scene:#e4e9f0;--tag:#ffffffee;--warn:#a86a12}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--scene:#1b222c;--tag:#19202aee;--warn:#e2a64a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--scene:#1b222c;--tag:#19202aee;--warn:#e2a64a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.app{display:grid;grid-template-columns:1fr 340px;height:100%}
+#view{position:relative;min-width:0;min-height:380px;overflow:hidden}
+#view canvas{display:block}
+.tag{position:absolute;transform:translate(-50%,-120%);background:var(--tag);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
+.tag::after{content:"";position:absolute;left:50%;bottom:-5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--accent)}
+#status{position:absolute;left:12px;top:12px;background:var(--panel);border:1px solid var(--rule);padding:6px 12px;border-radius:8px;font-weight:700}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:6px}
+aside{background:var(--panel);border-left:1px solid var(--rule);padding:16px;overflow-y:auto}
+h1{font-size:17px;margin:0 0 4px}
+h2{font-size:13px;margin:16px 0 6px;color:var(--muted)}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.ctl{margin:0 0 10px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.btns{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap}
+button{flex:1;padding:7px 4px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;cursor:pointer;font-family:inherit}
+button.on{background:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ol,ul{padding-left:20px;margin:0;font-size:13px}
+li{margin:3px 0}
+.row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--rule);font-size:13px}
+.row span:last-child{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.warn{color:var(--warn);font-weight:700}
+@media (max-width:780px){.app{grid-template-columns:1fr;grid-template-rows:60vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--rule)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="view"><div id="status">준비</div><div class="hint">드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 이동</div></div>
+  <aside>
+    <h1>측정기: 전기 실린더 + 포고핀</h1>
+    <p class="sub">실린더(LA-T8, 스트로크 15mm)가 헤드를 들고 내림. 헤드는 긴 구멍으로 매달려 있어서 내려가면 <b>자기 무게로만</b> 포고핀 2개가 − 극을 누름. 단위 mm</p>
+
+    <div class="btns">
+      <button id="b-play" class="on">자동 재생</button>
+      <button id="b-down">내리기</button>
+      <button id="b-up">올리기</button>
+    </div>
+    <div class="ctl"><label for="ex">분해 보기 <b id="ex-v"></b></label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
+    <div class="ctl"><label for="op">헤드 투명도 <b id="op-v"></b></label><input id="op" type="range" min="0.15" max="1" step="0.05" value="0.45"></div>
+    <div class="btns">
+      <button id="v-iso">비스듬히</button><button id="v-front">앞</button><button id="v-side">옆</button><button id="v-head">헤드 확대</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="c-tag" checked> 이름표</label>
+    <label class="chk"><input type="checkbox" id="c-stand" checked> 거치대</label>
+    <label class="chk"><input type="checkbox" id="c-wire" checked> 전선</label>
+
+    <h2>포고핀 2개를 쓰는 이유</h2>
+    <ul>
+      <li><b>빨강 핀 = 감지선</b> → 10kΩ → ADS1115 A1 (전류가 거의 안 흐름)</li>
+      <li><b>검정 핀 = 부하선</b> → GND (부하 전류 약 0.45A가 흐름)</li>
+      <li>둘을 나누면 핀 접촉 저항이 측정값에 섞이지 않음 (4선식 측정)</li>
+    </ul>
+
+    <h2>만드는 순서</h2>
+    <ol>
+      <li>포고핀 꼬리에 AWG26 전선 납땜 (빨강·검정), 수축튜브 씌우기</li>
+      <li>핀을 <b>홀더판</b> 구멍에 위에서 끼움. 칼라가 홀더판 윗면에 걸림</li>
+      <li>전선을 <b>헤드 몸통</b> 가운데 통로로 위로 빼고, 몸통을 홀더판 위에 덮어 M2 나사 2개로 고정 → 칼라가 끼어서 핀이 위로 밀려도 안 빠짐</li>
+      <li>몸통 옆 홈에 무게추 너트 넣기 (헤드 전체 50~80g 목표)</li>
+      <li>실린더를 <b>거치대 판</b>에 U 브래킷(실린더에 들어 있음)과 뒤쪽 M4 볼트로 고정. 로드가 아래로</li>
+      <li>로드 끝 구멍을 헤드 위 <b>귀의 긴 구멍</b>에 M4 볼트로 연결. 너트 2개로 잠그고 꽉 조이지 않음</li>
+      <li>헤드 뒤 <b>돌기</b>를 거치대 기둥 홈에 끼움 (헤드가 돌지 않게)</li>
+      <li>전선은 고리 모양으로 여유를 두고 기둥의 <b>2핀 커넥터</b>로 → <b>연장선</b>으로 측정 기판까지</li>
+      <li>높이 맞추기: 실린더를 끝까지 내렸을 때 핀이 건전지에 닿고, 긴 구멍에 약 3mm 여유가 남게 기둥의 긴 구멍으로 조정</li>
+    </ol>
+
+    <h2>3D 출력할 것</h2>
+    <ul><li>거치대 기둥 + 위팔 + 실린더 판</li><li>헤드 몸통 (귀, 돌기, 전선 통로, 너트 홈 포함)</li><li>포고핀 홀더판 (핀 구멍 2개)</li></ul>
+    <h2>더 필요한 것</h2>
+    <ul><li>M4 볼트·너트 (로드 연결, 실린더 뒤 고정)</li><li>M2 나사 2개 (홀더판)</li><li>2핀 커넥터 (JST-XH나 듀폰), 연장선, 수축튜브</li><li>모터 드라이버 (L298N·L9110S 등)</li></ul>
+
+    <h2>주요 치수</h2>
+    <div class="row"><span>실린더 줄었을 때 (구멍 중심)</span><span>69.5</span></div>
+    <div class="row"><span>스트로크</span><span>15</span></div>
+    <div class="row"><span>헤드 들림 / 긴 구멍 여유</span><span>12 / 3</span></div>
+    <div class="row"><span>건전지 − 극 높이 (벨트 위)</span><span>55.5</span></div>
+    <div class="row"><span>핀 간격</span><span>3 (중심에서 ±1.5)</span></div>
+    <div class="row"><span>실린더 뒤 구멍 높이 (벨트 위)</span><span>약 182</span></div>
+    <p class="sub" style="margin-top:8px"><span class="warn">포고핀 치수는 사진으로 추정한 값</span>(몸통 Ø2.0, 칼라 Ø2.6, 길이 약 10). 받으면 캘리퍼로 재서 홀더판 구멍을 맞추세요. 핀은 − 극 판(약 Ø8) 안쪽에만 닿아야 하고, 테두리(+ 겉통)에 닿으면 합선됩니다.</p>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// ---- 치수 (벨트 윗면 = 0) ----
+const BELT_HW = 30, PUCK_R = 20, PUCK_H = 25, HOLE_BOTTOM = 5, BAT_H = 50.5, BAT_R = 7.25;
+const BAT_TOP = HOLE_BOTTOM + BAT_H;           // 55.5
+const PLATE_T = 4, BODY_TOP = 32, EAR_TOP = 46, SLOT_BOT = 36, SLOT_TOP = 44, PIN_HANG = SLOT_TOP - 2;  // 헤드 바닥 기준
+const PIN_TIP = 3, PIN_X = 1.5, COMP = 0.6;    // 핀이 홀더판 아래로 나온 길이, 핀 간격, 무게로 눌리는 양
+const STROKE = 15, OVER = 3, HOLE_C = 54.5;
+const HEAD_DOWN = BAT_TOP + PIN_TIP - COMP;    // 내려앉았을 때 헤드 바닥
+const PINY_DOWN = BAT_TOP + PIN_TIP + PIN_HANG - OVER;
+const PINY_UP = PINY_DOWN + STROKE;
+const REAR_Y = PINY_UP + HOLE_C + STROKE;      // 실린더 뒤 구멍 (줄었을 때 거리 = 스트로크 + 54.5)
+const COL_Z0 = -47, COL_Z1 = -35;              // 거치대 기둥 (벨트 밖)
+
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css('--scene') || '#e4e9f0');
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 4000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8090a0, 0.8));
+const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(150, 300, 200); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.3); dl2.position.set(-200, 100, -150); scene.add(dl2);
+
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.55, metalness:.05}, o));
+const mPLA = M(0xe9e4d8), mPLA2 = M(0x6c7a89), mHead = M(0xf0c987, {transparent:true, opacity:.45, depthWrite:false}), mPlate = M(0x3e5f8a);
+const mAl = M(0xc9ccd1, {metalness:.7, roughness:.3}), mBlk = M(0x22262c, {roughness:.5}), mGold = M(0xe1b84a, {metalness:.9, roughness:.25});
+const mBelt = M(0x2a2d33, {roughness:.95}), mFrame = M(0x9aa3ad, {metalness:.4}), mBat = M(0x24418a, {metalness:.3, roughness:.35});
+const mNi = M(0xc8ccd2, {metalness:.85, roughness:.25}), mRed = M(0xd32f2f), mBlack = M(0x111317), mSteel = M(0x8d939b, {metalness:.6, roughness:.35});
+const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+const cyl = (r, h, m, seg=32) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m);
+const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+
+// ---- 컨베이어 ----
+scene.add(at(box(420, 2, BELT_HW * 2, mBelt), 0, -1, 0));
+scene.add(at(box(420, 38, BELT_HW * 2 + 4, mFrame), 0, -21, 0));
+const table = at(box(600, 6, 300, M(0xc9ced6, {roughness:.9})), 0, -43, 0); scene.add(table);
+
+// ---- 퍽 + 건전지 + 레일 스프링 ----
+const puck = new THREE.Group(); scene.add(puck);
+const prof = [[0,0],[PUCK_R,0],[PUCK_R,PUCK_H],[9.25,PUCK_H],[7.75,PUCK_H-1.5],[7.75,HOLE_BOTTOM],[0,HOLE_BOTTOM]].map(p => new THREE.Vector2(p[0], p[1]));
+puck.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 64), mPLA));
+const bat = new THREE.Group(); puck.add(bat);
+bat.add(at(cyl(BAT_R, BAT_H - 1.5, mBat, 40), 0, HOLE_BOTTOM + 1.5 + (BAT_H - 1.5) / 2, 0));
+bat.add(at(cyl(6.6, .4, mNi), 0, BAT_TOP + .2, 0));
+puck.add(at(box(10, 13, .8, mNi), 0, 14.5, PUCK_R + .4));
+const rail = new THREE.Group(); scene.add(rail);
+rail.add(at(box(160, 12, 5, M(0x5d6672, {metalness:.3})), 0, 14.5, PUCK_R + 11));
+const coil = []; for (let i = 0; i <= 160; i++){ const t = i / 160, a = t * Math.PI * 12; coil.push(V(2.6 * Math.cos(a), 14.5 + 2.6 * Math.sin(a), PUCK_R + 8.5 - t * 7.5)); }
+rail.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 300, .4, 8), mNi));
+
+// ---- 거치대 ----
+const stand = new THREE.Group(); scene.add(stand);
+const colH = REAR_Y + 14 + 40;
+stand.add(at(box(34, colH, COL_Z1 - COL_Z0, mPLA2), 0, -40 + colH / 2, (COL_Z0 + COL_Z1) / 2));
+stand.add(at(box(70, 6, 50, mPLA2), 0, -37, (COL_Z0 + COL_Z1) / 2 - 8));                  // 바닥판
+const groove = at(box(7.4, 70, 6.2, mBlk), 0, HEAD_DOWN + 30, COL_Z1 - 2.9); stand.add(groove); // 헤드 돌기가 들어가는 홈
+for (const sx of [-10, 10]) stand.add(at(box(3.6, 24, .6, mBlk), sx, 10, COL_Z0 - .1));       // 높이 조절 긴 구멍 (뒷면)
+const armY = REAR_Y + 10;
+stand.add(at(box(34, 8, 64, mPLA2), 0, armY, COL_Z0 + 32));                                  // 위팔
+const plate = at(box(56, REAR_Y - 128, 4, mPLA2), 0, (REAR_Y + 128) / 2 + 4, -12.4); stand.add(plate);  // 실린더 판
+const conn = at(box(10, 6, 5, M(0xf3f3f3)), 0, 150, COL_Z1 + 2.5); stand.add(conn);             // 2핀 커넥터
+
+// ---- 실린더 (LA-T8, 스트로크 15) ----
+const act = new THREE.Group(); scene.add(act);
+const housingTop = REAR_Y - 4, housingBot = REAR_Y - 41.4;
+act.add(at(box(20, 37.4, 16.7, mAl), 0, (housingTop + housingBot) / 2, 0));
+act.add(at(box(14.8, 6, 16.7, mBlk), 0, housingTop - 3, 0));
+act.add(at(box(7.8, 8, 14.8, mBlk), 0, REAR_Y, 0));                                          // 뒤쪽 귀
+act.add(at(cyl(2, 26, mSteel, 16), 0, REAR_Y, -4).rotateX(Math.PI / 2));                      // 뒤 M4 볼트
+const tubeBot = PINY_UP + 6.2;
+act.add(at(box(14, housingBot - tubeBot, 12, mAl), 0, (housingBot + tubeBot) / 2, 0));
+const ubr = new THREE.Group(); act.add(ubr);                                                   // U 브래킷
+ubr.add(at(box(22, 14, 1.2, mSteel), 0, housingBot + 14, 9.2));
+for (const s of [-1, 1]){ ubr.add(at(box(1.2, 14, 21, mSteel), s * 11, housingBot + 14, -.8)); ubr.add(at(box(12, 14, 1.2, mSteel), s * 16.5, housingBot + 14, -9.8)); }
+const rod = cyl(3.05, 1, mSteel, 20); act.add(rod);
+const rodEnd = box(9, 9.3, 7.8, mBlk); act.add(rodEnd);
+const bolt = new THREE.Group(); act.add(bolt);
+bolt.add(at(cyl(2, 22, mSteel, 16), 0, 0, 0).rotateX(Math.PI / 2));
+bolt.add(at(cyl(3.6, 2.8, mSteel, 6), 0, 0, 11.4).rotateX(Math.PI / 2));
+bolt.add(at(cyl(3.6, 3.2, mSteel, 6), 0, 0, -10).rotateX(Math.PI / 2));
+
+// ---- 헤드 ----
+const head = new THREE.Group(); scene.add(head);
+const holder = at(box(20, PLATE_T, 20, mPlate), 0, PLATE_T / 2, 0); head.add(holder);
+for (const sx of [-7, 7]) head.add(at(cyl(1, PLATE_T + 6, mSteel, 12), sx, PLATE_T + 1, 7));    // M2 나사
+const body = at(box(20, BODY_TOP - PLATE_T, 20, mHead), 0, (BODY_TOP + PLATE_T) / 2, 0); body.renderOrder = 2; head.add(body);
+const ears = new THREE.Group(); head.add(ears);
+for (const s of [-1, 1]){
+  ears.add(at(box(14, EAR_TOP - BODY_TOP, 3, mHead), 0, (EAR_TOP + BODY_TOP) / 2, s * 5.8));
+  ears.add(at(box(4.4, SLOT_TOP - SLOT_BOT, .4, mBlk), 0, (SLOT_TOP + SLOT_BOT) / 2, s * 7.35));
+}
+head.add(at(box(6, 20, 29, mHead), 0, 18, -24.5));                                             // 뒤 돌기 (홈에 들어감)
+const nuts = new THREE.Group(); head.add(nuts);
+for (const sx of [-6, 6]) for (const y of [14, 22]) nuts.add(at(cyl(4.6, 4, mSteel, 6), sx, y, -4));
+// 포고핀 2개 (빨강 = 감지, 검정 = 부하)
+const pins = [];
+for (const [sx, wireMat] of [[-PIN_X, mRed], [PIN_X, mBlack]]){
+  const g = new THREE.Group(); g.position.x = sx; head.add(g);
+  g.add(at(cyl(1, 5, mGold, 16), 0, 1.5, 0));          // 몸통 (홀더판 관통, 아래로 1mm)
+  g.add(at(cyl(1.3, .6, mGold, 16), 0, PLATE_T + .3, 0)); // 칼라 (홀더판 윗면에 걸림)
+  g.add(at(cyl(.5, 1.5, mGold, 12), 0, PLATE_T + 1.35, 0)); // 꼬리 (전선 납땜)
+  g.add(at(new THREE.Mesh(new THREE.SphereGeometry(.9, 12, 10), mNi), 0, PLATE_T + 2.2, 0));   // 납땜
+  const plunger = cyl(.6, 1, mGold, 12); g.add(plunger);
+  const tipBall = new THREE.Mesh(new THREE.SphereGeometry(.6, 12, 8), mGold); g.add(tipBall);
+  pins.push({g, plunger, tipBall, wireMat, sx});
+}
+const glow = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.2, 32), new THREE.MeshBasicMaterial({color:0xffc400, transparent:true, opacity:0}));
+glow.rotation.x = -Math.PI / 2; scene.add(glow);
+
+// ---- 전선 (매 프레임 다시 그림) ----
+const wires = new THREE.Group(); scene.add(wires);
+const extCable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 150, COL_Z1 + 5), V(0, 140, COL_Z1 + 9), V(0, 60, COL_Z1 + 9), V(10, -10, COL_Z1 + 6), V(90, -30, -70), V(170, -30, -70)]), 80, 1.3, 10), M(0x30343a));
+scene.add(extCable);
+const pcb = at(box(50, 2, 50, M(0x2f6b4f)), 195, -38, -70); scene.add(pcb);
+
+// ---- 이름표 ----
+let headY = 0, pinY = 0;
+const tags = [
+  {t:'전기 실린더 (LA-T8, 15mm)', at:() => V(10, (housingTop + housingBot) / 2 + 6, 0)},
+  {t:'U 브래킷', at:() => V(16, housingBot + 20, 9)},
+  {t:'로드 끝 + M4 볼트', at:() => V(-6, pinY + 2, 8)},
+  {t:'귀의 긴 구멍 (여유 3mm)', at:() => V(7, headY + SLOT_BOT + exOff.ear, 7.4)},
+  {t:'헤드 몸통 (너트 무게추)', at:() => V(-10, headY + 20 + exOff.body, 10)},
+  {t:'포고핀 홀더판', at:() => V(10, headY + 2 + exOff.plate, 10)},
+  {t:'포고핀 2개', at:() => V(-PIN_X, headY - 2 + exOff.pin, 0)},
+  {t:'헤드 돌기 → 기둥 홈', at:() => V(0, headY + 28, -30)},
+  {t:'거치대 기둥', at:() => V(-17, 40, COL_Z1), show:() => stand.visible},
+  {t:'2핀 커넥터 → 연장선', at:() => V(0, 154, COL_Z1 + 3), show:() => stand.visible},
+  {t:'측정 기판', at:() => V(195, -36, -70)},
+  {t:'건전지 − 극', at:() => V(-BAT_R, BAT_TOP, 0).add(puck.position)},
+  {t:'퍽 옆 패드 + 레일 스프링 (+ 극)', at:() => V(0, 22, PUCK_R + 10).add(V(puck.position.x, 0, 0))},
+];
+tags.forEach(g => { g.el = document.createElement('div'); g.el.className = 'tag'; g.el.textContent = g.t; view.appendChild(g.el); });
+
+// ---- 동작 ----
+let ext = 0, target = 0, auto = true, t0 = 0, phase = 'arrive', phaseT = 0, ex = 0;
+const exOff = {body:0, plate:0, pin:0, ear:0};
+const PH = [['arrive', 1.8, '퍽 도착'], ['down', 1.2, '헤드 내림'], ['meas', 1.4, '측정 중 (무부하 → 부하)'], ['up', 1.2, '헤드 올림'], ['leave', 1.8, '퍽 출발'], ['wait', .6, '대기']];
+function setStatus(t){ $('status').textContent = t; }
+
+function update(dt){
+  if (auto){
+    phaseT += dt;
+    const idx = PH.findIndex(p => p[0] === phase), cur = PH[idx];
+    if (phaseT >= cur[1]){ phaseT = 0; phase = PH[(idx + 1) % PH.length][0]; }
+    const k = Math.min(1, phaseT / cur[1]);
+    if (phase === 'arrive') { puck.position.x = -180 * (1 - k * k * (3 - 2 * k)); target = 0; }
+    if (phase === 'down') target = 1;
+    if (phase === 'up') target = 0;
+    if (phase === 'leave') puck.position.x = 180 * k * k;
+    if (phase === 'wait') puck.position.x = 180;
+    setStatus(PH.find(p => p[0] === phase)[2]);
+  }
+  const speed = 1 / 1.0;                         // 15mm/s → 1초에 끝까지
+  ext += Math.sign(target - ext) * Math.min(Math.abs(target - ext), speed * dt);
+  // 퍽이 아래에 없으면 내리지 않음
+  if (Math.abs(puck.position.x) > 2 && ext > 0 && auto === false) ext = Math.max(0, ext - 2 * dt);
+}
+function pose(){
+  pinY = PINY_UP - ext * STROKE;
+  const hang = pinY - PIN_HANG;
+  const onBat = Math.abs(puck.position.x) < 1;
+  headY = onBat ? Math.max(hang, HEAD_DOWN) : hang;
+  const comp = onBat ? Math.min(COMP, Math.max(0, BAT_TOP + PIN_TIP - headY)) : 0;
+  // 분해 보기
+  exOff.body = ex * 26; exOff.ear = ex * 26; exOff.plate = -ex * 10; exOff.pin = -ex * 22;
+  head.position.y = headY;
+  body.position.y = (BODY_TOP + PLATE_T) / 2 + exOff.body; ears.position.y = exOff.ear; nuts.position.y = exOff.body;
+  head.children.forEach(o => { if (o.geometry && o.geometry.parameters && o.geometry.parameters.depth === 29) o.position.y = 18 + exOff.body; });
+  holder.position.y = PLATE_T / 2 + exOff.plate;
+  pins.forEach(p => {
+    p.g.position.y = exOff.pin;
+    const len = PIN_TIP - 1 - comp - .6;
+    p.plunger.scale.y = Math.max(len, .1); p.plunger.position.y = -1 - len / 2; p.tipBall.position.y = -1 - len - .0;
+  });
+  // 실린더 로드
+  rodEnd.position.set(0, pinY + .15, 0);
+  bolt.position.set(0, pinY, 0);
+  const rodTop = tubeBot, rodBot = pinY + 4.8;
+  rod.scale.y = Math.max(rodTop - rodBot, .1); rod.position.set(0, (rodTop + rodBot) / 2, 0);
+  // 측정 표시
+  const measuring = auto && phase === 'meas';
+  glow.material.opacity = measuring ? .55 + .35 * Math.sin(performance.now() / 120) : 0;
+  glow.position.set(puck.position.x, BAT_TOP + .5, 0);
+  // 전선
+  wires.children.forEach(w => { w.geometry.dispose(); }); wires.clear();
+  if ($('c-wire').checked){
+    pins.forEach((p, i) => {
+      const top = headY + BODY_TOP + exOff.body;
+      const pts = [V(p.sx, headY + PLATE_T + 2.2 + exOff.pin, 0), V(p.sx * .6, top - 6, 0), V(p.sx * .6, top + 1, 0), V(p.sx, top + 12, -6), V(p.sx, (top + 150) / 2 + 16, -22), V(p.sx * 2, 150, COL_Z1 + 5)];
+      wires.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .55, 8), p.wireMat));
+    });
+  }
+}
+
+// ---- 입력 ----
+$('b-play').onclick = () => { auto = !auto; $('b-play').classList.toggle('on', auto); if (!auto) setStatus('수동'); };
+$('b-down').onclick = () => { auto = false; $('b-play').classList.remove('on'); puck.position.x = 0; target = 1; setStatus('헤드 내림 (수동)'); };
+$('b-up').onclick = () => { auto = false; $('b-play').classList.remove('on'); target = 0; setStatus('헤드 올림 (수동)'); };
+$('ex').addEventListener('input', () => { ex = +$('ex').value; $('ex-v').textContent = Math.round(ex * 100) + '%'; });
+$('op').addEventListener('input', () => { const v = +$('op').value; mHead.opacity = v; mHead.depthWrite = v > .95; $('op-v').textContent = Math.round(v * 100) + '%'; });
+$('c-stand').addEventListener('change', e => { stand.visible = e.target.checked; extCable.visible = e.target.checked; });
+$('ex').dispatchEvent(new Event('input')); $('op').dispatchEvent(new Event('input'));
+const tgt = V(0, 90, 0);
+function setView(p, t){ camera.position.copy(p); controls.target.copy(t || tgt); controls.update(); }
+$('v-iso').onclick = () => setView(V(260, 210, 300));
+$('v-front').onclick = () => setView(V(0, 100, 420));
+$('v-side').onclick = () => setView(V(420, 100, 0));
+$('v-head').onclick = () => setView(V(60, 95, 80), V(0, 72, 0));
+setView(V(260, 210, 300));
+
+function resize(){ const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const v = new THREE.Vector3(); let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  update(dt); pose(); controls.update(); renderer.render(scene, camera);
+  const w = view.clientWidth, h = view.clientHeight, on = $('c-tag').checked;
+  tags.forEach(g => {
+    const vis = on && (!g.show || g.show());
+    if (!vis){ g.el.style.display = 'none'; return; }
+    v.copy(g.at()).project(camera);
+    g.el.style.display = v.z < 1 ? '' : 'none';
+    g.el.style.left = ((v.x + 1) / 2 * w) + 'px'; g.el.style.top = ((1 - v.y) / 2 * h) + 'px';
+  });
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

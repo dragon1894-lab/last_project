@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>팔레트 퍽 배치 3D</title>
+<style>
+/* 레이아웃: 왼쪽 3D 화면, 오른쪽 조절판 */
+:root{--bg:#eef1f5;--panel:#ffffff;--ink:#16202b;--muted:#5b6777;--rule:#d9dee6;--accent:#1b5fd1;--ok:#1f8a4c;--warn:#a86a12;--bad:#c0392b;--scene:#e3e8ef}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--ok:#52c483;--warn:#e2a64a;--bad:#f06e61;--scene:#1b222c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--ok:#52c483;--warn:#e2a64a;--bad:#f06e61;--scene:#1b222c;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.app{display:grid;grid-template-columns:1fr 330px;height:100%}
+#view{position:relative;min-width:0;min-height:360px}
+#view canvas{display:block}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:6px;opacity:.9}
+#status{position:absolute;left:12px;top:12px;background:var(--panel);border:1px solid var(--rule);padding:6px 12px;border-radius:8px;font-weight:700}
+aside{background:var(--panel);border-left:1px solid var(--rule);padding:16px;overflow-y:auto}
+h1{font-size:17px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+.ctl{margin:0 0 12px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px}
+.ctl label b{font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+select{width:100%;padding:5px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
+button{flex:1;padding:8px 6px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-weight:700;cursor:pointer;font-family:inherit}
+button.ghost{background:transparent;color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.res{border-top:1px solid var(--rule);padding-top:10px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--rule);font-size:13px}
+.row span:last-child{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.tip{font-size:12.5px;color:var(--muted);margin-top:10px}
+h2{font-size:13px;margin:14px 0 6px;color:var(--muted)}
+@media (max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:55vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--rule)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="view"><div id="status">준비</div><div class="hint">드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 이동</div></div>
+  <aside>
+    <h1>팔레트 퍽 배치</h1>
+    <p class="sub">칸마다 퍽을 하나씩 놓고 건전지를 세워 둠. 칸을 넓게 두면 집게가 옆 건전지를 건드리지 않음. 단위 mm</p>
+
+    <div class="ctl"><label for="layout">배치</label>
+      <select id="layout"><option value="g52">5열 × 2줄 (직사각형)</option><option value="g25">2열 × 5줄 (앞뒤로 길게)</option><option value="arc">부채꼴 (팔 둘레로 2줄)</option></select></div>
+    <div class="ctl"><label for="pitch">칸 간격 (중심~중심) <b id="v-pitch"></b></label><input id="pitch" type="range" min="42" max="80" step="1" value="60"></div>
+    <div class="ctl"><label for="palY">팔에서 팔레트 앞쪽까지 <b id="v-palY"></b></label><input id="palY" type="range" min="40" max="160" step="2" value="80"></div>
+    <div class="ctl"><label for="open">집게 벌림 폭 <b id="v-open"></b></label><input id="open" type="range" min="16" max="44" step="1" value="26"></div>
+    <div class="ctl"><label for="axis">집게 벌어지는 방향</label>
+      <select id="axis"><option value="radial">팔 앞뒤 방향</option><option value="tangent">팔 좌우 방향</option></select></div>
+    <h2>로봇팔 길이 (실측값으로 바꾸기)</h2>
+    <div class="ctl"><label for="L1">어깨 ~ 팔꿈치 <b id="v-L1"></b></label><input id="L1" type="range" min="70" max="160" step="1" value="105"></div>
+    <div class="ctl"><label for="L2">팔꿈치 ~ 손목 <b id="v-L2"></b></label><input id="L2" type="range" min="70" max="160" step="1" value="100"></div>
+    <div class="ctl"><label for="speed">속도 <b id="v-speed"></b></label><input id="speed" type="range" min="0.5" max="3" step="0.1" value="1.2"></div>
+
+    <div class="btns">
+      <button id="b-next">다음 칸 집기</button>
+      <button id="b-all">10개 자동</button>
+      <button id="b-reset" class="ghost">처음부터</button>
+    </div>
+
+    <div class="res">
+      <div class="row"><span>집게 ↔ 옆 건전지 최소 여유</span><span id="r-clear"></span></div>
+      <div class="row"><span>퍽 ↔ 퍽 간격</span><span id="r-gap"></span></div>
+      <div class="row"><span>집게 끝 ↔ 퍽 윗면</span><span id="r-jawz"></span></div>
+      <div class="row"><span>팔이 닿지 않는 칸</span><span id="r-reach"></span></div>
+      <div class="row"><span>팔레트 크기</span><span id="r-size"></span></div>
+    </div>
+    <p class="tip" id="tip"></p>
+    <p class="tip">퍽 Ø40 × 25 (01_퍽.scad 값), AA Ø14.5 × 50.5, 건전지는 퍽 위로 약 30mm 나옴. 집게는 퍽 윗면보다 위에서만 잡음. 칸 테두리 색: 초록 = 팔이 닿음, 빨강 = 안 닿음.</p>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---- 고정 치수 (mm) ----
+const BAT_R = 7.25, BAT_H = 50.5;
+const PUCK_R = 20, PUCK_H = 25, HOLE_BOTTOM = 5;
+const PAL_T = 8, POCKET = 3, MARGIN = 8;
+const JAW_T = 5, JAW_L = 28, JAW_W = 12, PALM_H = 10, PALM_W = 54;
+const L3 = 50, H0 = 85, SAFE = 135;
+const CONV_Z = -125, CONV_TOP = 42;
+const puckBottom = PAL_T - POCKET;
+const batBottomPal = puckBottom + HOLE_BOTTOM, batTopPal = batBottomPal + BAT_H;
+const puckTopPal = puckBottom + PUCK_H;
+const GRIP_PALM = batTopPal + 2;                 // 손바닥 아래면 높이 (건전지 위 2mm)
+const JAW_BOTTOM = GRIP_PALM - JAW_L;
+const CONV_PALM = CONV_TOP + HOLE_BOTTOM + BAT_H + 2;
+
+const P = {layout:'g52', pitch:60, palY:80, open:26, axis:'radial', L1:105, L2:100, speed:1.2};
+
+// ---- 장면 ----
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css('--scene') || '#e3e8ef');
+const camera = new THREE.PerspectiveCamera(40, 1, 1, 5000);
+camera.position.set(380, 520, 600);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(60, 20, 20);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+sun.position.set(200, 500, 300); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-450, right:450, top:450, bottom:-450, near:10, far:1500});
+scene.add(sun);
+
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.6, metalness:.05}, o));
+const matTable = M(0xc9ced6, {roughness:.9}), matPal = M(0x3b4654), matPuck = M(0xe9e4d8), matHole = M(0x5a5446);
+const matBat = M(0x24418a, {roughness:.35, metalness:.3}), matBatTop = M(0xc9ccd1, {metalness:.8, roughness:.3});
+const matArm = M(0xf2f2f2), matArmDark = M(0x2b2f36), matJawOk = M(0x2e7d4f), matJawBad = M(0xd03a2c);
+const matBelt = M(0x2a2d33, {roughness:.95}), matFrame = M(0x9aa3ad, {metalness:.4});
+
+const table = new THREE.Mesh(new THREE.BoxGeometry(1100, 10, 900), matTable);
+table.position.set(80, -5, 40); table.receiveShadow = true; scene.add(table);
+
+// 컨베이어 (팔 뒤쪽, 오른쪽으로 길게)
+const conv = new THREE.Group(); scene.add(conv);
+const frame = new THREE.Mesh(new THREE.BoxGeometry(560, CONV_TOP - 2, 64), matFrame);
+frame.position.set(220, (CONV_TOP - 2) / 2, CONV_Z); frame.castShadow = frame.receiveShadow = true; conv.add(frame);
+const belt = new THREE.Mesh(new THREE.BoxGeometry(560, 2, 54), matBelt);
+belt.position.set(220, CONV_TOP - 1, CONV_Z); belt.receiveShadow = true; conv.add(belt);
+
+function makePuck(){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(PUCK_R, PUCK_R, PUCK_H, 48), matPuck);
+  body.position.y = PUCK_H / 2; body.castShadow = body.receiveShadow = true; g.add(body);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(7.75, 7.75, 0.6, 32), matHole);
+  hole.position.y = PUCK_H + 0.05; g.add(hole);
+  return g;
+}
+function makeBattery(){
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(BAT_R, BAT_R, BAT_H, 36), matBat);
+  b.position.y = BAT_H / 2; b.castShadow = true; g.add(b);
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(BAT_R - 0.6, BAT_R - 0.6, 0.6, 36), matBatTop);
+  t.position.y = BAT_H + 0.3; g.add(t);
+  return g;
+}
+const convPuck = makePuck(); convPuck.position.set(0, CONV_TOP, CONV_Z); scene.add(convPuck);
+
+// ---- 로봇팔 ----
+const arm = new THREE.Group(); scene.add(arm);
+const base = new THREE.Mesh(new THREE.CylinderGeometry(48, 52, 22, 48), matArmDark); base.position.y = 11; base.castShadow = true; arm.add(base);
+const turret = new THREE.Mesh(new THREE.CylinderGeometry(28, 30, H0 - 22, 32), matArm); turret.castShadow = true; arm.add(turret);
+const unitCyl = r => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 20), matArm); m.castShadow = true; arm.add(m); return m; };
+const link1 = unitCyl(9), link2 = unitCyl(8), link3 = unitCyl(6);
+const jointGeo = new THREE.SphereGeometry(12, 20, 16);
+const jS = new THREE.Mesh(jointGeo, matArmDark), jE = new THREE.Mesh(jointGeo, matArmDark), jW = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12), matArmDark);
+arm.add(jS, jE, jW);
+const grip = new THREE.Group(); arm.add(grip);
+const palm = new THREE.Mesh(new THREE.BoxGeometry(PALM_W, PALM_H, 22), matArmDark); palm.castShadow = true; grip.add(palm);
+const jawGeo = new THREE.BoxGeometry(JAW_T, JAW_L, JAW_W);
+const jawA = new THREE.Mesh(jawGeo, matJawOk), jawB = new THREE.Mesh(jawGeo, matJawOk);
+jawA.castShadow = jawB.castShadow = true; grip.add(jawA, jawB);
+
+const UP = new THREE.Vector3(0, 1, 0);
+function setLink(mesh, a, b){
+  const d = b.clone().sub(a), len = d.length();
+  mesh.position.copy(a).add(b).multiplyScalar(.5);
+  mesh.scale.set(1, Math.max(len, .01), 1);
+  mesh.quaternion.setFromUnitVectors(UP, d.normalize());
+}
+// 손바닥 아래면 (x,y,z) 기준 역기구학. 손목은 항상 수직 아래를 봄
+function ik(x, y, z){
+  const r = Math.hypot(x, z), phi = Math.atan2(z, x);
+  const hw = y + PALM_H + L3, dz = hw - H0;
+  let d = Math.hypot(r, dz); const max = P.L1 + P.L2 - 0.5, min = Math.abs(P.L1 - P.L2) + 0.5;
+  const ok = d <= max && d >= min;
+  const dc = Math.min(Math.max(d, min), max);
+  const t1 = Math.atan2(dz, r) + Math.acos((P.L1 * P.L1 + dc * dc - P.L2 * P.L2) / (2 * P.L1 * dc));
+  const ex = P.L1 * Math.cos(t1), ey = H0 + P.L1 * Math.sin(t1);
+  const k = dc / d || 0, wr = r * k, wy = H0 + dz * k;
+  const w3 = (pr, py) => new THREE.Vector3(pr * Math.cos(phi), py, pr * Math.sin(phi));
+  return {ok, phi, S:new THREE.Vector3(0, H0, 0), E:w3(ex, ey), W:w3(wr, wy), palmY: wy - L3 - PALM_H, palmR: wr, d};
+}
+function axisDir(phi){ return P.axis === 'radial' ? [Math.cos(phi), Math.sin(phi)] : [-Math.sin(phi), Math.cos(phi)]; }
+
+const cur = {x:0, y:140, z:70, open:26};
+let held = null, collide = false, lastIK = null;
+function poseArm(){
+  const s = ik(cur.x, cur.y, cur.z); lastIK = s;
+  turret.position.y = 22 + (H0 - 22) / 2; turret.rotation.y = -s.phi;
+  jS.position.copy(s.S); jE.position.copy(s.E); jW.position.copy(s.W);
+  setLink(link1, s.S, s.E); setLink(link2, s.E, s.W);
+  const palmTop = new THREE.Vector3(s.W.x, s.W.y - L3, s.W.z);
+  setLink(link3, s.W, palmTop);
+  const [ax, az] = axisDir(s.phi);
+  grip.position.set(s.W.x, s.palmY + PALM_H / 2, s.W.z);
+  grip.rotation.y = -Math.atan2(az, ax);
+  const off = cur.open / 2 + JAW_T / 2;
+  jawA.position.set(off, -PALM_H / 2 - JAW_L / 2, 0); jawB.position.set(-off, -PALM_H / 2 - JAW_L / 2, 0);
+  if (held){ held.position.set(s.W.x, s.palmY - 2 - BAT_H, s.W.z); }
+  // 충돌 검사: 벌린 집게와 팔레트에 남은 건전지·퍽
+  collide = false;
+  const jy0 = s.palmY - JAW_L, jy1 = s.palmY;
+  for (const c of cells){
+    if (!c.has && !c.puck) continue;
+    for (const sg of [1, -1]){
+      const jx = s.W.x + sg * off * ax, jz = s.W.z + sg * off * az;
+      if (c.has && jy0 < batTopPal && jy1 > batBottomPal && rectCircle(jx, jz, ax, az, c.x, c.z) < BAT_R - 0.01 && c !== target) collide = true;
+      if (jy0 < puckTopPal && rectCircle(jx, jz, ax, az, c.x, c.z) < PUCK_R - 0.01) collide = true;
+    }
+  }
+  jawA.material = jawB.material = collide ? matJawBad : matJawOk;
+}
+function rectCircle(jx, jz, ax, az, px, pz){
+  const dx = px - jx, dz = pz - jz;
+  const u = dx * ax + dz * az, v = -dx * az + dz * ax;
+  const qu = Math.max(Math.abs(u) - JAW_T / 2, 0), qv = Math.max(Math.abs(v) - JAW_W / 2, 0);
+  return Math.hypot(qu, qv);
+}
+
+// ---- 팔레트 ----
+let palGroup = null, cells = [], target = null;
+function cellPositions(){
+  const p = P.pitch, out = [];
+  if (P.layout === 'arc'){
+    const R0 = P.palY + MARGIN + PUCK_R;
+    for (let row = 0; row < 2; row++){
+      const R = R0 + row * p, step = 2 * Math.asin(Math.min(1, p / (2 * R)));
+      for (let k = 0; k < 5; k++){ const a = Math.PI / 2 + (k - 2) * step; out.push({x:R * Math.cos(a), z:R * Math.sin(a), R, a}); }
+    }
+  } else {
+    const cols = P.layout === 'g52' ? 5 : 2, rows = P.layout === 'g52' ? 2 : 5;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
+      out.push({x:(c - (cols - 1) / 2) * p, z:P.palY + MARGIN + PUCK_R + r * p});
+  }
+  return out;
+}
+function reachable(x, z){ return ik(x, GRIP_PALM, z).ok && ik(x, SAFE, z).ok; }
+function buildPallet(){
+  if (palGroup){ scene.remove(palGroup); palGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  palGroup = new THREE.Group(); scene.add(palGroup);
+  const pos = cellPositions(); cells = [];
+  let plate;
+  if (P.layout === 'arc'){
+    const R0 = P.palY, R1 = P.palY + MARGIN * 2 + PUCK_R * 2 + P.pitch;
+    const half = Math.max(...pos.map(c => Math.abs(c.a - Math.PI / 2))) + (PUCK_R + MARGIN) / (pos[0].R);
+    const pts = [];
+    for (let i = 0; i <= 40; i++){ const a = Math.PI / 2 - half + 2 * half * i / 40; pts.push(new THREE.Vector2(R1 * Math.cos(a), -R1 * Math.sin(a))); }
+    for (let i = 40; i >= 0; i--){ const a = Math.PI / 2 - half + 2 * half * i / 40; pts.push(new THREE.Vector2(R0 * Math.cos(a), -R0 * Math.sin(a))); }
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), {depth:PAL_T, bevelEnabled:false});
+    g.rotateX(-Math.PI / 2);
+    plate = new THREE.Mesh(g, matPal);
+    P._size = `호 반지름 ${Math.round(R0)}~${Math.round(R1)}`;
+  } else {
+    const xs = pos.map(c => c.x), zs = pos.map(c => c.z);
+    const W = Math.max(...xs) - Math.min(...xs) + 2 * (PUCK_R + MARGIN), D = Math.max(...zs) - Math.min(...zs) + 2 * (PUCK_R + MARGIN);
+    plate = new THREE.Mesh(new THREE.BoxGeometry(W, PAL_T, D), matPal);
+    plate.position.set((Math.max(...xs) + Math.min(...xs)) / 2, PAL_T / 2, (Math.max(...zs) + Math.min(...zs)) / 2);
+    P._size = `${Math.round(W)} × ${Math.round(D)}`;
+  }
+  plate.castShadow = plate.receiveShadow = true; palGroup.add(plate);
+  pos.forEach((c, i) => {
+    const reach = reachable(c.x, c.z);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(PUCK_R + 1.2, PUCK_R + 3.5, 48), new THREE.MeshBasicMaterial({color: reach ? 0x2fbf6a : 0xe0463a}));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(c.x, PAL_T + 0.2, c.z); palGroup.add(ring);
+    const pk = makePuck(); pk.position.set(c.x, puckBottom, c.z); palGroup.add(pk);
+    const bt = makeBattery(); bt.position.set(c.x, batBottomPal, c.z); palGroup.add(bt);
+    cells.push({i:i + 1, x:c.x, z:c.z, reach, has:true, puck:true, bat:bt, ring});
+  });
+  updateReadout();
+}
+
+// ---- 계산 결과 ----
+function minClearance(){
+  let best = Infinity, at = null;
+  const off = P.open / 2 + JAW_T / 2;
+  for (const c of cells){
+    const phi = Math.atan2(c.z, c.x), [ax, az] = axisDir(phi);
+    for (const n of cells){
+      if (n === c) continue;
+      for (const sg of [1, -1]){
+        const g = rectCircle(c.x + sg * off * ax, c.z + sg * off * az, ax, az, n.x, n.z) - BAT_R;
+        if (g < best){ best = g; at = c.i; }
+      }
+    }
+  }
+  return {best, at};
+}
+function cls(v, good, ok){ return v >= good ? 'ok' : v >= ok ? 'warn' : 'bad'; }
+function updateReadout(){
+  const m = minClearance();
+  $('r-clear').innerHTML = `<span class="${cls(m.best, 8, 2)}">${m.best.toFixed(1)}</span>`;
+  let gap = Infinity;
+  for (const a of cells) for (const b of cells) if (a !== b) gap = Math.min(gap, Math.hypot(a.x - b.x, a.z - b.z) - 2 * PUCK_R);
+  $('r-gap').innerHTML = `<span class="${cls(gap, 10, 3)}">${gap.toFixed(1)}</span>`;
+  const jz = JAW_BOTTOM - puckTopPal;
+  $('r-jawz').innerHTML = `<span class="ok">${jz.toFixed(1)}</span>`;
+  const bad = cells.filter(c => !c.reach).map(c => c.i);
+  $('r-reach').innerHTML = bad.length ? `<span class="bad">${bad.length}칸 (${bad.join(', ')}번)</span>` : '<span class="ok">없음</span>';
+  $('r-size').textContent = P._size;
+  const convOk = ik(0, CONV_PALM, CONV_Z).ok && ik(0, SAFE, CONV_Z).ok;
+  let tip = [];
+  if (m.best < 2) tip.push('집게가 옆 건전지에 닿습니다. 칸 간격을 넓히거나 집게 벌림 폭을 줄이세요.');
+  if (gap < 3) tip.push('퍽끼리 너무 붙어 있어 손으로 꽂고 빼기 어렵습니다.');
+  if (bad.length) tip.push(P.layout === 'arc' ? '팔 길이에 비해 팔레트가 멉니다. 팔레트를 팔 쪽으로 당기세요.' : '바깥 칸이 팔 길이를 벗어납니다. 팔레트를 당기거나 "부채꼴" 배치를 비교해 보세요.');
+  if (!convOk) tip.push('컨베이어 퍽 위치에 팔이 닿지 않습니다.');
+  if (!tip.length) tip.push('모든 칸을 옆 건전지에 닿지 않고 집을 수 있습니다.');
+  $('tip').textContent = tip.join(' ');
+}
+
+// ---- 동작 순서 ----
+let queue = [], seg = null, auto = false, convT = -1, convBat = null;
+const HOME = {x:0, y:140, z:70};
+function pickSeq(c){
+  const o = P.open;
+  return [
+    {to:{x:c.x, y:SAFE, z:c.z}, open:o, msg:`${c.i}번 칸 위로 이동`},
+    {to:{x:c.x, y:GRIP_PALM, z:c.z}, open:o, msg:`${c.i}번 칸으로 내려감`},
+    {to:{x:c.x, y:GRIP_PALM, z:c.z}, open:BAT_R * 2, dur:.35, msg:'집게 닫음', after:() => grab(c)},
+    {to:{x:c.x, y:SAFE, z:c.z}, open:BAT_R * 2, msg:'들어 올림'},
+    {to:{x:0, y:SAFE, z:CONV_Z}, open:BAT_R * 2, msg:'컨베이어 퍽 위로 이동'},
+    {to:{x:0, y:CONV_PALM, z:CONV_Z}, open:BAT_R * 2, msg:'퍽에 꽂음'},
+    {to:{x:0, y:CONV_PALM, z:CONV_Z}, open:o, dur:.35, msg:'놓음', after:release},
+    {to:{x:0, y:SAFE, z:CONV_Z}, open:o, msg:'위로'},
+    {to:HOME, open:o, msg:'대기 위치', after:() => { target = null; if (auto) nextPick(); else setStatus('대기'); }},
+  ];
+}
+function grab(c){ c.has = false; held = c.bat; palGroup.remove(c.bat); scene.add(c.bat); }
+function release(){
+  if (!held) return;
+  held.position.set(0, CONV_TOP + HOLE_BOTTOM, CONV_Z); convBat = held; held = null; convT = 0;
+}
+function nextPick(){
+  if (seg || queue.length) return;
+  const c = cells.find(c => c.has && c.reach);
+  if (!c){
+    const left = cells.filter(c => c.has).length;
+    setStatus(left ? `남은 ${left}칸은 팔이 닿지 않음` : '10개 모두 옮김'); auto = false; return;
+  }
+  target = c; c.ring.material.color.set(0xf5b301);
+  queue = pickSeq(c);
+}
+function setStatus(t){ $('status').textContent = t + (collide ? ' · 충돌!' : ''); }
+
+function toCyl(p){ return {a:Math.atan2(p.z, p.x), r:Math.hypot(p.x, p.z), y:p.y}; }
+function startSeg(s){
+  const from = {x:cur.x, y:cur.y, z:cur.z, open:cur.open};
+  const dist = Math.hypot(s.to.x - from.x, s.to.y - from.y, s.to.z - from.z);
+  seg = Object.assign({}, s, {from, t:0, T: s.dur || Math.max(.3, dist / (160 * P.speed))});
+  setStatus(s.msg);
+}
+function stepSeg(dt){
+  if (!seg && queue.length) startSeg(queue.shift());
+  if (!seg) return;
+  seg.t += dt; const k = Math.min(1, seg.t / seg.T), e = k * k * (3 - 2 * k);
+  const A = toCyl(seg.from), B = toCyl(seg.to);
+  let da = B.a - A.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  const a = A.a + da * e, r = A.r + (B.r - A.r) * e;
+  cur.x = r * Math.cos(a); cur.z = r * Math.sin(a); cur.y = seg.from.y + (seg.to.y - seg.from.y) * e;
+  cur.open = seg.from.open + (seg.open - seg.from.open) * e;
+  if (k >= 1){ const s = seg; seg = null; if (s.after) s.after(); }
+}
+function stepConv(dt){
+  if (convT < 0) return;
+  convT += dt;
+  const out = 1.4, back = 0.9;
+  let x;
+  if (convT < out) x = 260 * (convT / out);
+  else { if (convBat){ scene.remove(convBat); convBat = null; } x = 260 * (1 - Math.min(1, (convT - out) / back)); }
+  convPuck.position.x = x; if (convBat) convBat.position.x = x;
+  if (convT >= out + back){ convT = -1; convPuck.position.x = 0; }
+}
+
+// ---- 입력 ----
+const fmt = {pitch:v => v + ' mm', palY:v => v + ' mm', open:v => v + ' mm', L1:v => v + ' mm', L2:v => v + ' mm', speed:v => '× ' + (+v).toFixed(1)};
+function reset(){
+  queue = []; seg = null; auto = false; held = null; target = null;
+  if (convBat){ scene.remove(convBat); convBat = null; } convT = -1; convPuck.position.x = 0;
+  scene.children.filter(o => o.userData.loose).forEach(o => scene.remove(o));
+  Object.assign(cur, HOME, {open:P.open});
+  buildPallet(); setStatus('대기');
+}
+['pitch', 'palY', 'open', 'L1', 'L2', 'speed'].forEach(k => {
+  const el = $(k), out = $('v-' + k);
+  const sync = () => { P[k] = +el.value; out.textContent = fmt[k](el.value); };
+  sync();
+  el.addEventListener('input', () => { sync(); if (k !== 'speed') reset(); });
+});
+$('layout').addEventListener('change', e => { P.layout = e.target.value; reset(); });
+$('axis').addEventListener('change', e => { P.axis = e.target.value; reset(); });
+$('b-next').onclick = () => { auto = false; nextPick(); };
+$('b-all').onclick = () => { auto = true; nextPick(); };
+$('b-reset').onclick = reset;
+
+// ---- 그리기 ----
+function resize(){
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+let last = performance.now(), wasCollide = false;
+function loop(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  stepSeg(dt); stepConv(dt); poseArm();
+  if (collide !== wasCollide){ wasCollide = collide; setStatus($('status').textContent.replace(' · 충돌!', '')); }
+  controls.update(); renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+reset(); resize(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

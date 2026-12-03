@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>퍽 3D 보기</title>
+<style>
+/* 레이아웃: 왼쪽 3D, 오른쪽 조절판과 치수 */
+:root{--bg:#eef1f5;--panel:#ffffff;--ink:#16202b;--muted:#5b6777;--rule:#d9dee6;--accent:#1b5fd1;--scene:#e4e9f0;--tag:#ffffffee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--scene:#1b222c;--tag:#19202aee;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--panel:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--scene:#1b222c;--tag:#19202aee;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.app{display:grid;grid-template-columns:1fr 300px;height:100%}
+#view{position:relative;min-width:0;min-height:360px;overflow:hidden}
+#view canvas{display:block}
+.tag{position:absolute;transform:translate(-50%,-120%);background:var(--tag);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
+.tag::after{content:"";position:absolute;left:50%;bottom:-5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--accent)}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:6px}
+aside{background:var(--panel);border-left:1px solid var(--rule);padding:16px;overflow-y:auto}
+h1{font-size:17px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+.ctl{margin:0 0 12px}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+h2{font-size:13px;margin:16px 0 6px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--rule);font-size:13px}
+.row span:last-child{font-weight:700;font-variant-numeric:tabular-nums}
+ol{padding-left:20px;margin:0;font-size:13px}
+ol li{margin:3px 0}
+.views{display:flex;gap:6px;margin-bottom:12px}
+button{flex:1;padding:7px 4px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;cursor:pointer;font-family:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:58vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--rule)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="view"><div class="hint">드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 이동</div></div>
+  <aside>
+    <h1>퍽 (01_퍽.scad)</h1>
+    <p class="sub">AA 건전지를 − 극이 위로 오게 세워 옮기는 받침. 단위 mm</p>
+
+    <div class="views">
+      <button id="v-front">앞</button><button id="v-side">옆</button><button id="v-top">위</button><button id="v-iso">비스듬히</button>
+    </div>
+    <div class="ctl"><label for="op">퍽 투명도 <b id="op-v"></b></label><input id="op" type="range" min="0.1" max="1" step="0.05" value="0.35"></div>
+    <div class="ctl"><label for="ex">분해 보기 <b id="ex-v"></b></label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
+    <label class="chk"><input type="checkbox" id="c-cut"> 반으로 잘라 보기</label>
+    <label class="chk"><input type="checkbox" id="c-bat" checked> 건전지</label>
+    <label class="chk"><input type="checkbox" id="c-rail" checked> 레일 스프링 (측정 위치)</label>
+    <label class="chk"><input type="checkbox" id="c-head" checked> 측정 헤드 판 (− 극)</label>
+    <label class="chk"><input type="checkbox" id="c-flow" checked> 전기 흐름 표시</label>
+    <label class="chk"><input type="checkbox" id="c-tag" checked> 이름표</label>
+
+    <h2>전기가 지나가는 길 (+ 극 쪽)</h2>
+    <ol>
+      <li>건전지 + 극 → <b>바닥판</b> (Ø13 니켈판)</li>
+      <li>바닥판 뒤에 납땜한 <b>전선</b> (AWG26) → 퍽 속 통로</li>
+      <li>퍽 옆면 <b>패드</b> (10 × 13 니켈판)</li>
+      <li>측정 위치의 <b>레일 스프링</b> → 측정 회로</li>
+    </ol>
+    <p class="sub" style="margin-top:6px">− 극은 위에서 내려오는 측정 헤드 판이 닿음. 퍽에는 − 쪽 부품이 없음.</p>
+
+    <h2>치수</h2>
+    <div class="row"><span>퍽 지름 × 높이</span><span>Ø40 × 25</span></div>
+    <div class="row"><span>건전지 구멍</span><span>Ø15.5, 깊이 20</span></div>
+    <div class="row"><span>건전지가 위로 나온 길이</span><span>약 30</span></div>
+    <div class="row"><span>바닥판 자리</span><span>Ø13 × 0.8</span></div>
+    <div class="row"><span>전선 통로</span><span>Ø2.4</span></div>
+    <div class="row"><span>옆면 패드 자리</span><span>10 × 13, 깊이 0.8</span></div>
+    <div class="row"><span>패드 높이 (바닥에서)</span><span>8 ~ 21</span></div>
+    <div class="row"><span>M5 너트 자리</span><span>3곳, 반지름 13</span></div>
+    <p class="sub" style="margin-top:10px">조립: 전선을 판에 먼저 납땜 → 통로에 넣고 → 판을 순간접착제로 고정. 너트는 바닥에서 끼움.</p>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// 01_퍽.scad 값
+const PUCK_D = 40, PUCK_H = 25, HOLE_D = 15.5, HOLE_DEPTH = 20, HOLE_BOTTOM = PUCK_H - HOLE_DEPTH;
+const PLATE_D = 13, PLATE_T = 0.8, WIRE_D = 2.4, PAD_W = 10, PAD_H = 13, PAD_T = 0.8, PAD_Z = 8;
+const NUT_AF = 8, NUT_T = 4.2, NUT_R = 13;
+const WIRE_Z = HOLE_BOTTOM - PLATE_T - WIRE_D / 2, SIDE_Y = PUCK_D / 2 - PAD_T;
+// scad (x, y, z) → 화면 (x, z, -y): scad −Y(패드 쪽)가 화면 앞쪽(+z)
+const S = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.localClippingEnabled = true;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css('--scene') || '#e4e9f0');
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8090a0, 0.8));
+const dl = new THREE.DirectionalLight(0xffffff, 0.7); dl.position.set(60, 120, 90); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, 0.3); dl2.position.set(-80, 40, -60); scene.add(dl2);
+
+const cut = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);   // x > 0 부분을 잘라냄
+const clip = [];
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.55, metalness:.05, side:THREE.DoubleSide, clippingPlanes:clip}, o));
+const matPuck = M(0xe6dfcf, {transparent:true, opacity:.35, depthWrite:false});
+const matNickel = M(0xc8ccd2, {metalness:.85, roughness:.25});
+const matWire = M(0xd32f2f, {roughness:.4});
+const matChan = M(0x7a6f58, {transparent:true, opacity:.35, depthWrite:false});
+const matNut = M(0x8d939b, {metalness:.6, roughness:.35});
+const matBat = M(0x24418a, {roughness:.35, metalness:.3, transparent:true, opacity:.9});
+const matRail = M(0x5d6672, {metalness:.3});
+
+const parts = {};
+// 퍽 몸통: 단면 윤곽을 돌려서 만듦 (구멍, 입구 모따기 포함)
+const prof = [[0,0],[PUCK_D/2,0],[PUCK_D/2,PUCK_H],[HOLE_D/2+1.5,PUCK_H],[HOLE_D/2,PUCK_H-1.5],[HOLE_D/2,HOLE_BOTTOM],[0,HOLE_BOTTOM]].map(p => new THREE.Vector2(p[0], p[1]));
+const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 96), matPuck);
+body.renderOrder = 2; scene.add(body); parts.body = body;
+const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(PUCK_D/2, PUCK_D/2, PUCK_H, 64), 30), new THREE.LineBasicMaterial({color:0x8a8270, clippingPlanes:clip}));
+edges.position.y = PUCK_H / 2; scene.add(edges);
+
+// 바닥판
+const plate = new THREE.Mesh(new THREE.CylinderGeometry(PLATE_D/2, PLATE_D/2, PLATE_T, 48), matNickel);
+plate.position.copy(S(0, 0, HOLE_BOTTOM - PLATE_T/2)); scene.add(plate); parts.plate = plate;
+
+// 전선 통로 (scad 경로 그대로) + 전선
+const chanPts = [S(0,0,HOLE_BOTTOM), S(0,0,WIRE_Z), S(0,-(SIDE_Y-3),WIRE_Z), S(0,-(SIDE_Y-3),PAD_Z+3), S(0,-(SIDE_Y+0.8),PAD_Z+3)];
+function poly(pts){ const p = new THREE.CurvePath(); for (let i = 0; i < pts.length - 1; i++) p.add(new THREE.LineCurve3(pts[i], pts[i+1])); return p; }
+const chanPath = poly(chanPts);
+const chan = new THREE.Mesh(new THREE.TubeGeometry(chanPath, 200, WIRE_D/2, 16, false), matChan); scene.add(chan);
+const wirePts = [S(0,0,HOLE_BOTTOM-PLATE_T), S(0,0,WIRE_Z), S(0,-(SIDE_Y-3),WIRE_Z), S(0,-(SIDE_Y-3),PAD_Z+3), S(0,-SIDE_Y,PAD_Z+3)];
+const wire = new THREE.Mesh(new THREE.TubeGeometry(poly(wirePts), 200, 0.55, 12, false), matWire); scene.add(wire); parts.wire = wire;
+
+// 옆면 패드 (깎인 평면 + 니켈판)
+const pad = new THREE.Mesh(new THREE.BoxGeometry(PAD_W, PAD_H, PAD_T), matNickel);
+pad.position.copy(S(0, -(SIDE_Y + PAD_T/2), PAD_Z + PAD_H/2)); scene.add(pad); parts.pad = pad;
+
+// M5 너트 자리 3곳 (바닥에서 넣음)
+const nuts = new THREE.Group(); scene.add(nuts); parts.nuts = nuts;
+[90, 210, 330].forEach(a => {
+  const r = NUT_AF / 2 / Math.cos(Math.PI / 6);
+  const n = new THREE.Mesh(new THREE.CylinderGeometry(r, r, NUT_T, 6), matNut);
+  const ar = a * Math.PI / 180;
+  n.position.copy(S(NUT_R * Math.cos(ar), NUT_R * Math.sin(ar), NUT_T/2));
+  n.rotation.y = Math.PI / 6;
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, NUT_T + .2, 24), M(0x2b2f36));
+  n.add(hole); nuts.add(n);
+});
+
+// 건전지 (+ 극이 아래)
+const bat = new THREE.Group(); scene.add(bat); parts.bat = bat;
+const nub = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.75, 1.5, 24), matNickel); nub.position.y = 0.75; bat.add(nub);
+const can = new THREE.Mesh(new THREE.CylinderGeometry(7.25, 7.25, 49, 48), matBat); can.position.y = 1.5 + 24.5; bat.add(can);
+const neg = new THREE.Mesh(new THREE.CylinderGeometry(6.6, 6.6, .4, 40), matNickel); neg.position.y = 50.7; bat.add(neg);
+bat.position.y = HOLE_BOTTOM;
+
+// 측정 헤드 판 (− 극 위)
+const head = new THREE.Group(); scene.add(head); parts.head = head;
+const hDisc = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, .5, 32), matNickel); hDisc.position.y = .25; head.add(hDisc);
+const hBody = new THREE.Mesh(new THREE.BoxGeometry(16, 20, 16), M(0xe9e6dd, {transparent:true, opacity:.5, depthWrite:false})); hBody.position.y = 2.5 + 10; head.add(hBody);
+const hBoss = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 2, 24), M(0xe9e6dd)); hBoss.position.y = 1.5; head.add(hBoss);
+const batTop = HOLE_BOTTOM + 50.9; head.position.y = batTop;
+
+// 레일 + 스프링 (패드 쪽)
+const rail = new THREE.Group(); scene.add(rail); parts.rail = rail;
+matRail.transparent = true; matRail.opacity = .55; matRail.depthWrite = false;
+const railBar = new THREE.Mesh(new THREE.BoxGeometry(36, 14, 6), matRail); railBar.position.set(0, PAD_Z + PAD_H/2, PUCK_D/2 + 8 + 3); rail.add(railBar);
+const coilPts = [];
+for (let i = 0; i <= 240; i++){ const t = i / 240, a = t * Math.PI * 2 * 6; coilPts.push(new THREE.Vector3(3 * Math.cos(a), PAD_Z + PAD_H/2 + 3 * Math.sin(a), PUCK_D/2 + 8 - t * 8)); }
+const coil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coilPts), 400, .45, 8, false), matNickel); rail.add(coil);
+const tip = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), matNickel); tip.position.set(0, PAD_Z + PAD_H/2, PUCK_D/2 + .3); rail.add(tip);
+const railWire = new THREE.Mesh(new THREE.TubeGeometry(poly([new THREE.Vector3(0, PAD_Z + PAD_H/2, PUCK_D/2 + 14), new THREE.Vector3(0, PAD_Z + PAD_H/2 + 18, PUCK_D/2 + 14), new THREE.Vector3(40, PAD_Z + PAD_H/2 + 18, PUCK_D/2 + 14)]), 60, .55, 10, false), matWire);
+rail.add(railWire);
+
+// 전기 흐름 점
+const flowPath = poly([S(0,0,HOLE_BOTTOM + 3), ...wirePts.slice(0), new THREE.Vector3(0, PAD_Z + PAD_H/2, PUCK_D/2 + .3), new THREE.Vector3(0, PAD_Z + PAD_H/2, PUCK_D/2 + 14), new THREE.Vector3(0, PAD_Z + PAD_H/2 + 18, PUCK_D/2 + 14), new THREE.Vector3(40, PAD_Z + PAD_H/2 + 18, PUCK_D/2 + 14)]);
+const dots = new THREE.Group(); scene.add(dots);
+const dotMat = new THREE.MeshBasicMaterial({color:0xffc400});
+for (let i = 0; i < 14; i++){ const d = new THREE.Mesh(new THREE.SphereGeometry(.8, 10, 8), dotMat); d.userData.o = i / 14; dots.add(d); }
+
+// 이름표
+const tags = [
+  {t:'바닥판 (+ 극)', at:() => plate.position.clone().add(new THREE.Vector3(-PLATE_D/2, 0, 0))},
+  {t:'퍽 속 전선', at:() => S(0, -(SIDE_Y - 3), WIRE_Z).add(off(parts.wire))},
+  {t:'옆면 패드', at:() => pad.position.clone().add(new THREE.Vector3(-PAD_W/2, -PAD_H/2, 0))},
+  {t:'레일 스프링', at:() => new THREE.Vector3(18, PAD_Z + PAD_H/2 + 7, PUCK_D/2 + 11 + rail.position.z), show:() => rail.visible},
+  {t:'M5 너트 자리', at:() => nuts.children[2].getWorldPosition(new THREE.Vector3())},
+  {t:'건전지 구멍 Ø15.5', at:() => new THREE.Vector3(-HOLE_D/2, PUCK_H, 0), show:() => !bat.visible || ex > .3},
+  {t:'측정 헤드 판 (− 극)', at:() => head.position.clone().add(new THREE.Vector3(0, 8, 0)), show:() => head.visible},
+  {t:'AA 건전지', at:() => bat.position.clone().add(new THREE.Vector3(7.5, 40, 0)), show:() => bat.visible},
+];
+function off(o){ return o.position.clone(); }
+tags.forEach(g => { g.el = document.createElement('div'); g.el.className = 'tag'; g.el.textContent = g.t; view.appendChild(g.el); });
+
+// 조절
+let ex = 0;
+function applyExplode(){
+  ex = +$('ex').value; $('ex-v').textContent = Math.round(ex * 100) + '%';
+  bat.position.y = HOLE_BOTTOM + ex * 45;
+  head.position.y = batTop + ex * 70;
+  plate.position.y = HOLE_BOTTOM - PLATE_T/2 + ex * 18;
+  wire.position.set(0, ex * 0, ex * 12);
+  pad.position.copy(S(0, -(SIDE_Y + PAD_T/2), PAD_Z + PAD_H/2)).add(new THREE.Vector3(0, 0, ex * 22));
+  rail.position.z = ex * 34;
+  nuts.position.y = -ex * 20;
+  dots.visible = $('c-flow').checked && ex < .02;
+}
+$('ex').addEventListener('input', applyExplode);
+$('op').addEventListener('input', () => { const v = +$('op').value; matPuck.opacity = v; matPuck.depthWrite = v > .95; $('op-v').textContent = Math.round(v * 100) + '%'; });
+$('c-cut').addEventListener('change', e => { clip.length = 0; if (e.target.checked) clip.push(cut); [matPuck, matNickel, matWire, matChan, matNut, matBat, matRail].forEach(m => m.needsUpdate = true); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); });
+$('c-bat').addEventListener('change', e => bat.visible = e.target.checked);
+$('c-rail').addEventListener('change', e => rail.visible = e.target.checked);
+$('c-head').addEventListener('change', e => head.visible = e.target.checked);
+$('c-flow').addEventListener('change', applyExplode);
+$('c-tag').addEventListener('change', e => tags.forEach(g => g.el.hidden = !e.target.checked));
+$('op').dispatchEvent(new Event('input')); applyExplode();
+
+const target = new THREE.Vector3(0, 20, 0);
+function setView(p){ camera.position.copy(p); controls.target.copy(target); controls.update(); }
+$('v-front').onclick = () => setView(new THREE.Vector3(0, 30, 230));
+$('v-side').onclick = () => setView(new THREE.Vector3(230, 30, 0));
+$('v-top').onclick = () => setView(new THREE.Vector3(0, 250, 0.01));
+$('v-iso').onclick = () => setView(new THREE.Vector3(150, 75, 110));
+setView(new THREE.Vector3(150, 75, 110));
+
+function resize(){ const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const v = new THREE.Vector3();
+function loop(t){
+  controls.update();
+  if (dots.visible){ dots.children.forEach(d => { const u = (d.userData.o + t / 6000) % 1; d.position.copy(flowPath.getPointAt(u)); }); }
+  renderer.render(scene, camera);
+  const w = view.clientWidth, h = view.clientHeight, on = $('c-tag').checked;
+  tags.forEach(g => {
+    const vis = on && (!g.show || g.show());
+    if (!vis){ g.el.style.display = 'none'; return; }
+    v.copy(g.at()).project(camera);
+    g.el.style.display = v.z < 1 ? '' : 'none';
+    g.el.style.left = ((v.x + 1) / 2 * w) + 'px'; g.el.style.top = ((1 - v.y) / 2 * h) + 'px';
+  });
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

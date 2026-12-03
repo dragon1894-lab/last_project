@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>반달 스펀지 헤드</title>
+<style>
+:root{--bg:#fafaf7;--card:#f0efe9;--t:#1f1f1d;--t2:#5f5e5a;--ok:#2e7d32;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1b;--card:#2a2a28;--t:#eeeeea;--t2:#b4b2a9;--ok:#7bd88f;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--t);font-family:system-ui,"Malgun Gothic",sans-serif;padding:16px}
+#wrap{width:100%;height:460px;border-radius:12px;overflow:hidden;background:var(--card);cursor:grab}
+.row{display:flex;align-items:center;gap:12px;margin:10px 0}.row label{min-width:150px;color:var(--t2);font-size:14px}.row input{flex:1}.row span{min-width:56px;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}.c{background:var(--card);border-radius:8px;padding:12px}.c div:first-child{font-size:13px;color:var(--t2)}.c div:last-child{font-size:18px;font-weight:600}
+.n{font-size:13px;color:var(--t2);line-height:1.6}
+</style></head><body>
+<div id="wrap"></div>
+<div class="row"><label>헤드 내리기</label><input type="range" id="press" min="0" max="100" step="1" value="0"><span id="pressO">0%</span></div>
+<div class="row"><label>어긋남 앞뒤 (벨트 방향)</label><input type="range" id="ox" min="-4" max="4" step="0.5" value="0"><span id="oxO">0 mm</span></div>
+<div class="row"><label>어긋남 좌우</label><input type="range" id="oy" min="-4" max="4" step="0.5" value="0"><span id="oyO">0 mm</span></div>
+<div class="cards">
+ <div class="c"><div>GND 반달 (전류)</div><div id="sA">-</div></div>
+ <div class="c"><div>A1 반달 (측정)</div><div id="sB">-</div></div>
+ <div class="c"><div>결과</div><div id="sR">-</div></div>
+</div>
+<div class="n">마우스로 드래그해서 돌려보기 · 휠로 확대<br>주황 = 동테이프, 노랑 = 스펀지, 흰 판 = 절연 칸막이(벨트 방향으로 놓음), 은색 = − 극 은색판(필름 테두리보다 0.6mm 안쪽), 파랑 = 건전지, 검정 = 퍽<br>가정: 은색판 Ø8, 칸막이 1.5mm, 헤드 16×16mm, 스펀지 4mm</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const W=document.getElementById('wrap');const H=460;
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(devicePixelRatio);R.setSize(W.clientWidth,H);W.appendChild(R.domElement);
+const S=new THREE.Scene();const C=new THREE.PerspectiveCamera(35,W.clientWidth/H,0.1,500);
+S.add(new THREE.AmbientLight(0xffffff,0.65));const L=new THREE.DirectionalLight(0xffffff,0.7);L.position.set(30,60,40);S.add(L);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const belt=new THREE.Mesh(new THREE.BoxGeometry(90,1,40),M(0x3a3a3a));belt.position.y=-0.5;S.add(belt);
+const puck=new THREE.Mesh(new THREE.BoxGeometry(30,8,30),M(0x1c1c1c));puck.position.y=4;S.add(puck);
+const bat=new THREE.Group();S.add(bat);
+const body=new THREE.Mesh(new THREE.CylinderGeometry(7.25,7.25,12,48),M(0x2f6fb3));body.position.y=8;bat.add(body);
+const rim=new THREE.Mesh(new THREE.TorusGeometry(6.3,0.9,16,48),M(0x2f6fb3));rim.rotation.x=Math.PI/2;rim.position.y=14;bat.add(rim);
+const gasket=new THREE.Mesh(new THREE.CylinderGeometry(5.4,5.4,0.4,48),M(0x222222));gasket.position.y=13.4;bat.add(gasket);
+const cap=new THREE.Mesh(new THREE.CylinderGeometry(4,4,0.3,48),M(0xd8d8d8));cap.position.y=13.55;bat.add(cap);
+const RIM_TOP=14.9;const head=new THREE.Group();S.add(head);
+const gap=1.5,HW=16,HD=16,FT=4;
+function half(sign){const g=new THREE.Group();const w=(HD-gap)/2;
+ const foam=new THREE.Mesh(new THREE.BoxGeometry(HW,FT,w),M(0xf2d36b));foam.position.set(0,FT/2+0.2,sign*(gap/2+w/2));g.add(foam);
+ const cu=new THREE.Mesh(new THREE.BoxGeometry(HW,0.2,w),M(0xc87533));cu.position.set(0,0.1,sign*(gap/2+w/2));g.add(cu);
+ const bump=new THREE.Mesh(new THREE.BoxGeometry(9,1.2,w*0.8),M(0xc87533));bump.position.set(0,-0.6,sign*(gap/2+w*0.45));bump.visible=false;g.add(bump);
+ g.userData={foam,bump};return g;}
+const hA=half(1),hB=half(-1);head.add(hA,hB);
+const dv=new THREE.Mesh(new THREE.BoxGeometry(HW,FT+0.4,gap),M(0xf5f5f5));dv.position.y=(FT+0.4)/2;head.add(dv);
+const tp=new THREE.Mesh(new THREE.BoxGeometry(HW+2,2,HD+2),M(0x8a8a8a));tp.position.y=FT+1.4;head.add(tp);
+const rod=new THREE.Mesh(new THREE.CylinderGeometry(2,2,20,24),M(0x9a9a9a));rod.position.y=FT+12;head.add(rod);
+const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(-40,1,17),18,0xffaa00,4,3);S.add(arrow);
+let th=0.9,ph=0.55,dist=75,drag=null;
+function cam(){C.position.set(dist*Math.cos(ph)*Math.sin(th),10+dist*Math.sin(ph),dist*Math.cos(ph)*Math.cos(th));C.lookAt(0,12,0);}
+W.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];W.setPointerCapture(e.pointerId)});
+W.addEventListener('pointermove',e=>{if(!drag)return;th-=(e.clientX-drag[0])*0.01;ph=Math.max(0.05,Math.min(1.4,ph+(e.clientY-drag[1])*0.01));drag=[e.clientX,e.clientY];draw()});
+W.addEventListener('pointerup',()=>drag=null);
+W.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(25,Math.min(160,dist+e.deltaY*0.05));draw()},{passive:false});
+const $=id=>document.getElementById(id);
+function draw(){
+ const p=+$('press').value/100,ox=+$('ox').value,oy=+$('oy').value;
+ $('pressO').textContent=Math.round(p*100)+'%';$('oxO').textContent=ox+' mm';$('oyO').textContent=oy+' mm';
+ bat.position.set(ox,0,oy);
+ const y=RIM_TOP+12-12.6*p;head.position.y=Math.max(y,RIM_TOP-0.6);
+ const down=p>0.97;
+ [hA,hB].forEach(h=>{h.userData.foam.scale.y=down?0.8:1;h.userData.bump.visible=down;});
+ const tA=down&&(oy+4>gap/2)&&Math.abs(ox)<HW/2,tB=down&&(oy-4<-gap/2)&&Math.abs(ox)<HW/2;
+ hA.userData.bump.material.color.set(tA?0x2fbf71:0xc87533);hB.userData.bump.material.color.set(tB?0x2fbf71:0xc87533);
+ const ok='var(--ok)',bad='var(--bad)';
+ if(!down){$('sA').textContent='대기';$('sB').textContent='대기';$('sR').textContent='헤드를 끝까지 내려보세요';[ 'sA','sB','sR'].forEach(i=>$(i).style.color='var(--t2)');}
+ else{$('sA').textContent=tA?'은색판 닿음':'필름에만 닿음';$('sB').textContent=tB?'은색판 닿음':'필름에만 닿음';
+  $('sA').style.color=tA?ok:bad;$('sB').style.color=tB?ok:bad;
+  if(tA&&tB){$('sR').textContent='4선식 OK';$('sR').style.color=ok;}
+  else if(tA){$('sR').textContent='측정 안 됨 (A1 떠 있음)';$('sR').style.color=bad;}
+  else{$('sR').textContent='전류 없음 (GND 떠 있음)';$('sR').style.color=bad;}}
+ cam();R.render(S,C);}
+['press','ox','oy'].forEach(id=>$(id).addEventListener('input',draw));
+addEventListener('resize',()=>{R.setSize(W.clientWidth,H);C.aspect=W.clientWidth/H;C.updateProjectionMatrix();draw()});
+draw();
+</script></body></html>
