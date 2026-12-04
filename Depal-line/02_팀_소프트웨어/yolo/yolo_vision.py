@@ -33,6 +33,7 @@ vision/result를 퍽 하나당 1건 보낸다. 서버 PC에서 돈다. client_id
   python yolo_vision.py --fake            카메라·모델 없이 가짜 판정. 로봇팔 1이 퍽을 올리면 BOOTH_SEC 뒤 결과 전송
                                           (가짜 장치들과 회차 시험용. run_all.py --yolo-fake가 이것으로 켬)
   python yolo_vision.py                   CAMERAS에 설정한 실제 카메라·모델 사용
+                                          동시에 http://127.0.0.1:8080/top · /left · /right MJPEG 송출
   python yolo_vision.py --show            기준 카메라 화면에 기준선·박스를 띄움 (기준선 위치 맞출 때)
   python yolo_vision.py --check           카메라·모델만 열어 보고 종료 (MQTT 없이)
   가짜 판정 확률 조절: --defect 0.15 --plus-up 0.1 --fail 0.0 --seed 1
@@ -72,13 +73,17 @@ CAMERAS = {
 }
 # SC-200 시험 PC에서 앞 카메라가 물리적으로 "left"/"right" 중 어느 쪽인지 정한다.
 # None이면 위 CAMERAS를 사용한다. USB를 다시 꽂은 날은 번호를 먼저 확인한다.
-SC200_FRONT_SIDE: str | None = None
+SC200_FRONT_SIDE: str | None = "left"   # 서버 PC: 측면 두 대가 같은 위치라 어느 쪽이든 됨 (12/03)
 # 역할 → USB 위치 (cam_identify.py 표의 "USB 위치" 열, 예: "0007.0000.0003.001.002.000.000.000.000").
 # 서버 PC에서 확인해 넣는다. USB 자리를 옮기면 다시 확인한다. 셋 다 채워야 사용한다.
-SC200_USB_LOCATIONS: dict[str, str | None] = {"top": None, "left": None, "right": None}
+SC200_USB_LOCATIONS: dict[str, str | None] = {  # 서버 PC 12/03 확인
+    "top":   "0000.0014.0000.001.000.000.000.000.000",
+    "right": "0000.0014.0000.005.000.000.000.000.000",
+    "left":  "0000.0014.0000.006.000.000.000.000.000",
+}
 SC200_VID = 0x32E6               # SC-200 (VID_32E6&PID_9251)
-# USB 위치로 못 찾을 때 쓰는 번호 (DSHOW·MSMF 공통). 시험 PC 값: 상단 1 / 오른쪽 2 / 왼쪽 3
-SC200_SOURCES = {"top": 1, "right": 2, "left": 3}
+# USB 위치로 못 찾을 때 쓰는 번호 (DSHOW·MSMF 공통). 서버 PC 값(12/03): 상단 0 / 오른쪽 1 / 왼쪽 2
+SC200_SOURCES = {"top": 0, "right": 1, "left": 2}
 FRAME_WIDTH, FRAME_HEIGHT = 640, 480
 CAMERA_CONTROL_PROPERTIES = {
     "gain": "CAP_PROP_GAIN",
@@ -112,6 +117,14 @@ TRIGGER_CONF = 0.40              # 기준선 통과를 볼 때 쓰는 최소 신
 IMGSZ = 640                      # 학습 때 이미지 크기와 같게
 CAM_TIMEOUT_SEC = 1.0            # 이 시간 넘게 새 화면이 없으면 카메라 오류
 CHECK_WAIT_MAX_SEC = 10.0        # --check: 카메라마다 첫 화면이 올 때까지 기다리는 최대 시간
+
+# WPF용 MJPEG. 실제 검사 모드에서만 켜며 Camera.latest()의 최신 화면을 재사용한다.
+# localhost에만 열어 외부 네트워크에는 노출하지 않는다.
+MJPEG_HOST = "127.0.0.1"
+MJPEG_PORT = 8080
+MJPEG_MAX_FPS = 10.0
+MJPEG_JPEG_QUALITY = 80
+MJPEG_STALE_SEC = CAM_TIMEOUT_SEC
 
 # 클래스 이름 (규약 3-2. 라벨링을 시작한 뒤에는 순서·이름을 바꾸지 않는다)
 POLARITY_CLASSES = {"minus_up", "plus_up"}
@@ -382,6 +395,93 @@ class Camera(threading.Thread):
             return self.frame is not None and time.monotonic() - self.t < CAM_TIMEOUT_SEC
 
 
+# ---------------------------------------------------------------- WPF용 MJPEG 송출
+
+def mjpeg_camera_map(front_side):
+    """URL의 물리 위치(top/left/right) → 내부 카메라 역할(top/front/back)."""
+    if front_side == "right":
+        return {"top": "top", "left": "back", "right": "front"}
+    # SC200_FRONT_SIDE가 left이면 front가 왼쪽이다. SC-200 모드가 아니면 기존 front/left 관례를 쓴다.
+    return {"top": "top", "left": "front", "right": "back"}
+
+
+def make_mjpeg_handler(cameras, routes):
+    from http.server import BaseHTTPRequestHandler
+    from urllib.parse import urlsplit
+
+    class MjpegHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler 규약
+            endpoint = urlsplit(self.path).path.strip("/")
+            cam_name = routes.get(endpoint)
+            cam = cameras.get(cam_name) if cam_name else None
+            if cam is None:
+                self.send_error(404, "camera stream not found")
+                return
+
+            self.send_response(200)
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Connection", "close")
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.end_headers()
+
+            import cv2
+            period = 1.0 / MJPEG_MAX_FPS
+            last_t = 0.0
+            next_at = time.monotonic()
+            try:
+                while True:
+                    now = time.monotonic()
+                    if now < next_at:
+                        time.sleep(next_at - now)
+                    started = time.monotonic()
+                    next_at = max(next_at + period, started)
+
+                    frame, captured_at = cam.latest(newer_than=last_t)
+                    if frame is None or started - captured_at > MJPEG_STALE_SEC:
+                        continue                    # 끊긴 카메라의 마지막 화면을 계속 내보내지 않는다.
+                    ok, encoded = cv2.imencode(
+                        ".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), MJPEG_JPEG_QUALITY]
+                    )
+                    if not ok:
+                        continue
+                    last_t = captured_at
+                    jpg = encoded.tobytes()
+                    self.wfile.write(b"--frame\r\n")
+                    self.wfile.write(b"Content-Type: image/jpeg\r\n")
+                    self.wfile.write(f"Content-Length: {len(jpg)}\r\n\r\n".encode("ascii"))
+                    self.wfile.write(jpg)
+                    self.wfile.write(b"\r\n")
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass                        # WPF 화면 전환·종료에 따른 정상 연결 해제
+
+        def log_message(self, fmt, *args):
+            return                         # 프레임 요청마다 기본 HTTP 로그를 남기지 않는다.
+
+    return MjpegHandler
+
+
+def start_mjpeg_server(cameras, front_side, host=MJPEG_HOST, port=MJPEG_PORT):
+    """송출 서버를 시작한다. 포트 충돌이어도 YOLO 검사는 중단하지 않는다."""
+    from http.server import ThreadingHTTPServer
+
+    routes = mjpeg_camera_map(front_side)
+    try:
+        server = ThreadingHTTPServer((host, port), make_mjpeg_handler(cameras, routes))
+    except OSError as exc:
+        log(f"[mjpeg] ⚠ {host}:{port} 포트를 열 수 없음 ({exc}). 영상 송출 없이 YOLO 검사는 계속합니다.")
+        return None
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True, name="mjpeg-server").start()
+    shown_port = server.server_address[1]
+    mapping = ", ".join(f"/{url}←{cam}" for url, cam in routes.items())
+    log(f"[mjpeg] http://{host}:{shown_port} 송출 시작 (최대 {MJPEG_MAX_FPS:g}FPS, {mapping})")
+    return server
+
+
 # ---------------------------------------------------------------- 모델
 
 class Model:
@@ -626,6 +726,7 @@ class Vision:
         self.client: aiomqtt.Client | None = None
         self.seq = 0
         self.watcher: LineWatcher | None = None
+        self.mjpeg_server = None
         # 팔레트 (scan_pallet)
         self.all_cells = [(r, c) for r in range(PALLET_ROWS) for c in range(PALLET_COLS)]
         self.pallet = set(self.all_cells)
@@ -687,6 +788,8 @@ class Vision:
         fakes = [n for n in CAM_NAMES if self.models[n] is None]
         if fakes:
             log(f"[yolo] 가짜 판정 카메라: {fakes} (모델이 생기면 CAMERAS에 경로를 넣으세요)")
+        # --fake는 setup() 맨 앞에서, --check는 위에서 이미 반환하므로 실제 검사에만 송출한다.
+        self.mjpeg_server = start_mjpeg_server(self.cams, SC200_FRONT_SIDE)
 
     def warmup_models(self):
         """불러온 모델을 빈 화면으로 한 번씩 돌린다 (앞·뒤는 같은 파일이라도 객체가 따로라 각각)"""
