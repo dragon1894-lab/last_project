@@ -1,17 +1,25 @@
-# 측정 스테이션 통합코드 + YOLO 시험 브릿지 (2026-12-02, v2.18)
+# 측정 스테이션 통합코드 (2026-12-05, v2.19)
 
 작성: 김하균 (하드웨어)
 
-## 들어 있는 것
+## v2.19에서 바뀐 것 (v2.18 → v2.19)
+
+- **로봇팔2가 집을 때 벨트를 잠깐 멈춤.** 도착 IR이 건전지를 잡으면 전자석 밑까지 조금 더 보내고 멈춤 → 집어 올림 → 벨트 다시 출발 (1개당 약 1.6초 멈춤)
+- 멈추는 위치는 시간이 아니라 벨트 이동 거리로 셈 → 벨트 속도가 50이든 200이든 같은 자리에 멈춤
+- 벨트가 멈춰 있는 동안은 재분류 게이트·속도 시간도 같이 멈춤 (재분류 퍽이 지나가기 전에 게이트가 닫히지 않게)
+- 측정, 판정 기준, YOLO 명령, 게이트 각도, 로봇팔2 자세는 v2.18과 같음. 메가가 찍는 줄도 같아서 `mega_bridge_v3.py`는 그대로 쓰면 됨
+- 새 명령: `rstop0` = 예전처럼 벨트 안 멈추고 집기, `rstop1` = 멈춤(기본), `rgap800` = 멈추는 위치 (건전지가 덜 오면 늘리고 지나치면 줄임)
+
+## 파일 (YOLO 시험 브릿지는 `../YOLO_시험브릿지`, 예전 버전은 `이전버전/`)
 
 | 폴더 / 파일 | 어디서 | 하는 일 |
 |---|---|---|
-| `station_conveyor_v2/station_conveyor_v2.ino` | Arduino Mega | 측정(ADS1115·INA219) · 컨베이어 · 로봇팔2(전자석 분류) · 재분류 게이트 · LED 링 — **메가 하나에 다 들어 있음** |
-| `../YOLO_시험브릿지/yolo_bridge.py` | PC | 카메라 3대(상단·측면 L·R)로 YOLO 판정 → 메가에 `yok` / `yng` / `yre` 전송 (**시험용**) |
-| `../YOLO_시험브릿지/cam_setup.py`, `cam_dialog.py` | PC | 팀 SC-200 카메라 설정값 넣기 (브릿지가 자동으로 씀) |
-| `../YOLO_시험브릿지/cam_find.py` | PC | 카메라 번호 찾기 (USB 다시 꽂으면 번호 바뀜) |
-| `../../02_팀_소프트웨어/yolo/models/top_best.pt` | PC | 상단 모델 — minus_up(정상 방향) / plus_up(거꾸로) |
-| `../../02_팀_소프트웨어/yolo/models/side_best.pt` | PC | 측면 모델 — object / scratch / damage / corrosion |
+| `station_conveyor_v2_19/station_conveyor_v2_19.ino` | Arduino Mega | 측정(ADS1115·INA219) · 컨베이어 · 로봇팔2(전자석 분류) · 재분류 게이트 · LED 링 — **메가 하나에 다 들어 있음** |
+| `yolo_bridge/yolo_bridge.py` | PC | 카메라 3대(상단·측면 L·R)로 YOLO 판정 → 메가에 `yok` / `yng` / `yre` 전송 (**시험용**) |
+| `yolo_bridge/cam_setup.py`, `cam_dialog.py` | PC | 팀 SC-200 카메라 설정값 넣기 (브릿지가 자동으로 씀) |
+| `yolo_bridge/cam_find.py` | PC | 카메라 번호 찾기 (USB 다시 꽂으면 번호 바뀜) |
+| `yolo_bridge/top_best.pt` | PC | 상단 모델 — minus_up(정상 방향) / plus_up(거꾸로) |
+| `yolo_bridge/best.pt` | PC | 측면 모델 — object / scratch / damage / corrosion |
 
 > 정식 라인의 YOLO는 시현님 `yolo_vision.py`. 메가 입장에서는 **판정을 `yok`/`yng`/`yre` 로 시리얼로 받기만 하면 됨** → 누가 보내든 상관없음.
 
@@ -28,7 +36,7 @@
 ```
 
 - 속도 숫자는 스텝 펄스 간격(µs) → **작을수록 빠름** (50 = 빠름, 200 = 느림)
-- 로봇팔2는 벨트 안 멈추고 도착 IR로 잡음. 결과는 들어온 순서대로 대기열(FIFO)
+- 로봇팔2: 도착 IR이 건전지를 잡으면 전자석 밑에서 벨트를 잠깐 멈추고 집음 (v2.19). 결과는 들어온 순서대로 대기열(FIFO)
 
 ### 등급 기준
 
@@ -97,8 +105,6 @@
 
 ## 4. YOLO 시험 브릿지 실행 (PowerShell)
 
-모델 파일은 크기 때문에 한 번만 넣었다. 위 두 파일을 `yolo_bridge.py` 옆에 복사하고, `side_best.pt`는 이름을 `best.pt`로 바꾼다.
-
 필요: Python, `pip install ultralytics opencv-python pyserial`
 
 ```powershell
@@ -119,4 +125,4 @@ py yolo_bridge.py --def-conf 0.45 --def-frames 2 --top-cam 0 --side-l 3 --side-r
 - 컨베이어 모터 오래 돌리면 많이 뜨거워짐 → 소리만 나고 안 돌면 식히기 (TB6600 전류 설정 확인)
 - 컨베이어 전원은 따로 12V 어댑터 → 릴레이(COM → NO) → TB6600
 - 측면 카메라 USB가 가끔 끊김 → 전원 있는 USB 허브 권장
-- **서버 연결:** 12-02부터 팀의 중계 프로그램(`mega_bridge_v3.py`)이 Mega와 서버(MQTT)를 이어 준다. 이때는 시험 브릿지를 끄고, 명령은 서버가 보낸다
+- 서버 연동은 시현님 `mega_bridge_v3.py`(팀 저장소 `server/`)가 함
