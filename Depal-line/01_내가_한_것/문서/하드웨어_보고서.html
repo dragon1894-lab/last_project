@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AA 분류 라인 하드웨어 보고서</title>
+<style>
+/* 레이아웃: 문서형 한 줄, 장치마다 표 하나 */
+:root{--bg:#f4f6f9;--card:#fff;--ink:#15202c;--muted:#596677;--rule:#dce1e8;--accent:#1b5fd1;--soft:#e7effc;--ok:#1f8a4c;--warn:#a86a12;--bad:#c0392b;--rev:#7b3fc4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--soft:#1a2942;--ok:#52c483;--warn:#e2a64a;--bad:#f06e61;--rev:#b38cf0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--soft:#1a2942;--ok:#52c483;--warn:#e2a64a;--bad:#f06e61;--rev:#b38cf0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:0 16px}
+main{max-width:980px;margin:0 auto;padding:32px 0 64px}
+h1{font-size:26px;margin:4px 0 6px;text-wrap:balance}
+h2{font-size:19px;margin:0 0 10px}
+h3{font-size:15.5px;margin:16px 0 6px}
+p{margin:0 0 10px;max-width:72ch}
+.eyebrow{font-size:12px;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.lead{color:var(--muted)}
+section{padding:24px 0;border-top:1px solid var(--rule)}
+.toc{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none;margin:14px 0 0}
+.toc a{display:inline-block;padding:3px 11px;border:1px solid var(--rule);border-radius:999px;color:var(--ink);text-decoration:none;font-size:13.5px;background:var(--card)}
+.toc a:hover,.toc a:focus-visible{border-color:var(--accent);color:var(--accent);outline:none}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--rule);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 11px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-size:12.5px;color:var(--muted);font-weight:600;white-space:nowrap}
+.pill{display:inline-block;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;border:1.5px solid currentColor;white-space:nowrap}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.rev{color:var(--rev)}
+.note{border-left:3px solid var(--warn);background:var(--card);padding:9px 14px;border-radius:0 8px 8px 0;margin:12px 0 0}
+.note.blue{border-left-color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;overflow-x:auto;font-size:13px;line-height:1.5}
+code{font-family:ui-monospace,Consolas,monospace}
+.fig{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:10px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:680px;height:auto}
+.fig svg text{font-family:inherit}
+ul,ol{margin:0;padding-left:22px}
+li{margin:3px 0}
+footer{color:var(--muted);font-size:13px;padding-top:20px;border-top:1px solid var(--rule)}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">디팔레타이저를 위한 영상처리와 신경망 알고리즘 개발 · 하드웨어 보고서 · 2026-11-06</div>
+<h1>AA 건전지 검사·분류 라인 하드웨어 구성</h1>
+<p class="lead">팔레트의 퍽(건전지를 꽂은 받침)을 로봇팔이 통째로 컨베이어에 올리고, 카메라 1차 검사 → 극성 반대 갈림 → 전압·내부저항 측정 → 전자석 로봇팔 분류 순서로 처리하는 라인의 하드웨어를 정리했습니다. <span class="pill warn">미정</span> 표시는 아직 정하지 않은 항목이고, 마지막에 제안을 붙였습니다.</p>
+<ul class="toc">
+  <li><a href="#flow">1. 흐름</a></li><li><a href="#units">2. 장치 구성</a></li><li><a href="#ctrl">3. 제어</a></li>
+  <li><a href="#power">4. 전원</a></li><li><a href="#meas">5. 측정 원리</a></li><li><a href="#magnet">6. 전자석 놓기</a></li>
+  <li><a href="#open">7. 미정 사항과 제안</a></li><li><a href="#buy">8. 추가 구매</a></li><li><a href="#safe">9. 안전</a></li>
+</ul>
+
+<section id="flow">
+<h2>1. 전체 흐름</h2>
+<div class="fig">
+<svg viewBox="0 0 980 250" role="img" aria-label="라인 흐름도">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink)"/></marker></defs>
+  <g font-size="13" fill="var(--ink)">
+    <rect x="10" y="80" width="130" height="70" rx="8" fill="var(--soft)" stroke="var(--accent)"/><text x="75" y="108" text-anchor="middle" font-weight="700">팔레트</text><text x="75" y="128" text-anchor="middle" font-size="12">퍽 + 건전지 10칸</text>
+    <rect x="175" y="70" width="150" height="90" rx="8" fill="var(--soft)" stroke="var(--accent)"/><text x="250" y="98" text-anchor="middle" font-weight="700">① 로봇팔 1</text><text x="250" y="118" text-anchor="middle" font-size="12">손목 카메라 1차 검사</text><text x="250" y="136" text-anchor="middle" font-size="12">퍽째 벨트에 올림</text>
+    <rect x="360" y="70" width="140" height="90" rx="8" fill="var(--card)" stroke="var(--rev)"/><text x="430" y="98" text-anchor="middle" font-weight="700">② 갈림길</text><text x="430" y="118" text-anchor="middle" font-size="12">SG90 밀대</text><text x="430" y="136" text-anchor="middle" font-size="12">극성 반대만 밀어냄</text>
+    <rect x="535" y="70" width="140" height="90" rx="8" fill="var(--card)" stroke="var(--accent)"/><text x="605" y="98" text-anchor="middle" font-weight="700">③ 전압 측정</text><text x="605" y="118" text-anchor="middle" font-size="12">정상만 측정</text><text x="605" y="136" text-anchor="middle" font-size="12">외관 불량은 건너뜀</text>
+    <rect x="710" y="70" width="150" height="90" rx="8" fill="var(--soft)" stroke="var(--accent)"/><text x="785" y="98" text-anchor="middle" font-weight="700">④ 로봇팔 2</text><text x="785" y="118" text-anchor="middle" font-size="12">전자석으로 건전지만</text><text x="785" y="136" text-anchor="middle" font-size="12">A / B / 불량함</text>
+    <rect x="890" y="80" width="80" height="70" rx="8" fill="var(--card)" stroke="var(--muted)"/><text x="930" y="108" text-anchor="middle" font-weight="700">⑤</text><text x="930" y="128" text-anchor="middle" font-size="12">퍽 수거함</text>
+    <rect x="370" y="195" width="120" height="40" rx="8" fill="var(--card)" stroke="var(--rev)"/><text x="430" y="220" text-anchor="middle" fill="var(--rev)" font-weight="700">재분류함</text>
+  </g>
+  <g stroke="var(--ink)" stroke-width="1.6" fill="none">
+    <path d="M140 115 H172" marker-end="url(#ar)"/><path d="M325 115 H357" marker-end="url(#ar)"/><path d="M500 115 H532" marker-end="url(#ar)"/><path d="M675 115 H707" marker-end="url(#ar)"/><path d="M860 115 H887" marker-end="url(#ar)"/>
+    <path d="M430 160 V192" stroke="var(--rev)" marker-end="url(#ar)"/>
+  </g>
+  <text x="490" y="40" font-size="12.5" fill="var(--muted)" text-anchor="middle">벨트는 한 칸(약 17cm)씩 움직이고, 멈출 때마다 ①~④가 동시에 작업 (인덱스 이송)</text>
+</svg>
+</div>
+<div class="tbl" style="margin-top:12px"><table>
+<tr><th>1차 카메라 결과</th><th>갈림길</th><th>전압 측정</th><th>로봇팔 2</th></tr>
+<tr><td><span class="pill rev">극성 반대</span></td><td>밀어냄 → 재분류함</td><td>안 함</td><td>안 함</td></tr>
+<tr><td><span class="pill bad">외관 불량</span></td><td>통과</td><td>건너뜀 (헤드 안 내림)</td><td>불량함</td></tr>
+<tr><td><span class="pill ok">정상</span></td><td>통과</td><td>측정 → A / B / 불량</td><td>등급대로</td></tr>
+</table></div>
+<p class="lead" style="margin-top:10px">카메라 2차 검증(검사 부스)은 실물 없이 <b>가상 환경</b>에서 합니다. 실물 카메라는 로봇팔 1 손목에만 답니다. 3D 시뮬레이터: <code>시뮬레이션\라인_전체흐름_3D.html</code></p>
+</section>
+
+<section id="units">
+<h2>2. 장치별 구성</h2>
+<div class="tbl"><table>
+<tr><th>장치</th><th>하는 일</th><th>주요 부품</th><th>상태</th></tr>
+<tr><td><b>로봇팔 1</b></td><td>손목 카메라로 팔레트 칸 확인·1차 검사, 퍽을 통째로 집어 벨트에 올림. 퍽이 남아 있으면 혼자 반복</td><td>CSR001 6축 키트(PCA9685 포함), 집게, USB 카메라</td><td><span class="pill warn">집게 확인</span></td></tr>
+<tr><td><b>팔레트</b></td><td>퍽 10칸을 넓은 간격으로 놓아 집게가 옆 퍽을 안 건드리게</td><td>포맥스 5T 녹색</td><td><span class="pill ok">구매</span></td></tr>
+<tr><td><b>사각 퍽</b> 8개</td><td>건전지를 − 극이 위로 세워 운반. 바닥판(+ 극) → 퍽 속 전선 → 옆면 니켈판</td><td>포맥스 5T 녹색 40×40×25, 니켈판, AWG26, 너트 무게추</td><td><span class="pill ok">구매</span></td></tr>
+<tr><td><b>컨베이어</b></td><td>한 칸씩 이동·정지 (인덱스). 이상 시 릴레이로 전원 차단</td><td>SCIPIA 스텝모터 컨베이어, (없으면 TB6600), 릴레이 모듈</td><td><span class="pill ok">보유</span></td></tr>
+<tr><td><b>가이드 레일</b></td><td>퍽을 벨트 가운데로 안내. 측정 위치에 양쪽 판스프링(+ 극 접점), 안내 바퀴</td><td>포맥스 5T, 605ZZ 베어링 + 5mm 샤프트, 니켈 띠 판스프링</td><td><span class="pill ok">구매</span></td></tr>
+<tr><td><b>재분류 갈림길</b></td><td>극성 반대 퍽을 서보 밀대로 옆 경사로에 밀어 재분류함으로</td><td>SG90, 포맥스 밀대·경사로</td><td><span class="pill ok">구매</span></td></tr>
+<tr><td><b>전압 측정 스테이션</b></td><td>헤드를 내려 포고핀 2개로 − 극 접촉, 무부하 → 부하(3.3Ω 0.4초) 전압</td><td>알루미늄 파이프 20×20(기둥 250·위팔 120), 실린더 LA-T8 15mm, L298N, 포맥스 헤드, 포고핀, ADS1115, IRLZ44N, 3.3Ω 2W, 10kΩ</td><td><span class="pill ok">구매</span></td></tr>
+<tr><td><b>로봇팔 2</b></td><td>집게를 떼고 전자석으로 교체. ON으로 건전지만 들어 함에 놓고 OFF(+역전류 펄스)</td><td>MYLOOP 3관절, 전자석 12V 25N, L298N B 채널, 서보 드라이버</td><td><span class="pill ok">구매</span></td></tr>
+<tr><td><b>도착 센서</b></td><td>갈림길·측정·로봇팔 2 자리에 퍽이 섰는지 확인</td><td>적외선 반사형 센서 모듈</td><td><span class="pill warn">구매 제안</span></td></tr>
+<tr><td><b>함</b></td><td>재분류함, A, B, 불량함, 퍽 수거함</td><td>작은 상자, 포맥스 칸막이</td><td><span class="pill warn">A 자리 AGV 미정</span></td></tr>
+<tr><td><b>AGV 지게차</b></td><td>A등급 팔레트를 창고로 옮기는 확장 기능</td><td>ACEBOTT ESP32 AGV, SG90 랙·피니언, 포맥스 마스트</td><td><span class="pill warn">미정</span></td></tr>
+</table></div>
+</section>
+
+<section id="ctrl">
+<h2>3. 제어 구성</h2>
+<p>PC가 카메라와 YOLO 판정을 맡고, 아두이노 메가 2560 1대가 라인 장치를 움직입니다. PC와 아두이노는 USB 시리얼로 명령을 주고받습니다(예: <code>LOAD</code>, <code>MOVE</code>, <code>MEAS</code>, <code>PICK A</code>).</p>
+<h3>아두이노 메가 2560 핀 배정 (제안)</h3>
+<div class="tbl"><table>
+<tr><th>핀</th><th>연결</th><th>비고</th></tr>
+<tr><td>D2, D3</td><td>컨베이어 드라이버 STEP, DIR</td><td></td></tr>
+<tr><td>D4</td><td>릴레이 모듈 IN</td><td>컨베이어 12V 차단 (NO 접점)</td></tr>
+<tr><td>D5</td><td>SG90 갈림길 밀대</td><td>서보 전원은 5V 외부</td></tr>
+<tr><td>D6, D7</td><td>L298N IN3, IN4</td><td>전자석 ON / 역전류 펄스</td></tr>
+<tr><td>D8, D12</td><td>L298N IN1, IN2</td><td>실린더 내림 / 올림</td></tr>
+<tr><td>D9</td><td>IRLZ44N 게이트</td><td>10kΩ로 GND 풀다운</td></tr>
+<tr><td>A0, A1, A2</td><td>도착 센서 (갈림길, 측정, 로봇팔 2)</td><td>디지털 입력으로 사용</td></tr>
+<tr><td>A3</td><td>도착 센서 (올리는 자리, 선택)</td><td></td></tr>
+<tr><td>20, 21</td><td>I2C SDA, SCL</td><td>메가의 COMMUNICATION 칸. 아래 주소 표</td></tr>
+<tr><td>나머지 핀</td><td>여유</td><td>메가는 핀이 많아서 로봇팔용 아두이노를 따로 두지 않아도 됨</td></tr>
+</table></div>
+<h3>I2C 주소 (한 줄에 여러 장치)</h3>
+<div class="tbl"><table>
+<tr><th>장치</th><th>주소</th><th>설정</th></tr>
+<tr><td>PCA9685 (로봇팔 1)</td><td>0x40</td><td>기본값</td></tr>
+<tr><td>PCA9685 (로봇팔 2)</td><td>0x41</td><td>A0 패드를 납땜으로 이음</td></tr>
+<tr><td>INA219 (로봇팔 1 집게 전류)</td><td>0x44</td><td>기본 0x40이 겹치므로 A1 패드를 이음</td></tr>
+<tr><td>ADS1115 (전압 측정)</td><td>0x48</td><td>ADDR → GND</td></tr>
+</table></div>
+</section>
+
+<section id="power">
+<h2>4. 전원 구성</h2>
+<div class="tbl"><table>
+<tr><th>전원</th><th>쓰는 곳</th><th>전류</th></tr>
+<tr><td><b>파워서플라이 12V</b> (전류 제한 약 1.5A)</td><td>L298N → 실린더(0.2~0.4A), 전자석(0.26A) / 릴레이 → 컨베이어 드라이버</td><td>실린더+전자석 약 0.7A + 컨베이어 (사양 확인)</td></tr>
+<tr><td><b>로봇팔 1 키트 전원</b></td><td>CSR001 서보 (키트 DC-DC 경유)</td><td>키트 사양</td></tr>
+<tr><td><b>5V 2A 어댑터</b></td><td>로봇팔 2 서보, SG90 밀대</td><td>작은 서보 3~4개 + SG90</td></tr>
+<tr><td><b>USB</b></td><td>아두이노, 카메라, 센서·ADS1115 (5V 핀)</td><td>수십 mA</td></tr>
+</table></div>
+<div class="note">모든 전원의 <b>GND는 하나로 묶습니다</b>. 12V가 아두이노 핀에 닿지 않게 브레드보드 레일을 나누고, 완성본은 터미널 블록으로 연결합니다. 컨베이어가 12V에서 얼마나 쓰는지 확인해서 파워서플라이 전류 제한을 정해야 합니다.</div>
+</section>
+
+<section id="meas">
+<h2>5. 전압·내부저항 측정 원리</h2>
+<ol>
+  <li>헤드가 내려오면 <b>부하 없이</b> 전압을 잽니다 (무부하 전압, OCV).</li>
+  <li>마이너스가 나오면 <b>극성 반대</b>로 보고 부하를 켜지 않고 헤드를 바로 올립니다 (카메라를 지나친 경우의 2중 확인).</li>
+  <li>IRLZ44N으로 3.3Ω 부하를 <b>0.4초</b> 걸고 전압을 잽니다 (부하 전압, CCV).</li>
+  <li>내부저항 = (무부하 − 부하) ÷ (부하 전압 ÷ R). 쓴 건전지일수록 커집니다.</li>
+  <li>포고핀 2개(감지·부하)와 판스프링 2개로 <b>4선식</b>에 가깝게 재서 접촉 저항을 줄입니다.</li>
+</ol>
+<div class="tbl" style="margin-top:10px"><table>
+<tr><th>등급 (임시, 시험 데이터로 확정)</th><th>무부하 전압</th><th>내부저항</th></tr>
+<tr><td><span class="pill ok">A</span></td><td>1.50V 이상</td><td>0.35Ω 이하</td></tr>
+<tr><td><span class="pill warn">B</span></td><td>1.30V 이상</td><td>1.0Ω 이하</td></tr>
+<tr><td><span class="pill bad">불량</span></td><td colspan="2">그 외</td></tr>
+</table></div>
+<p class="lead" style="margin-top:10px">시험 결과: AA 홀더 + ADS1115로 무부하·부하 자동 판별 코드가 동작하는 것을 확인했습니다 (점퍼로 부하를 손으로 연결하는 단계).</p>
+</section>
+
+<section id="magnet">
+<h2>6. 전자석으로 놓을 때 잘 안 떨어지는 문제</h2>
+<p>전원을 꺼도 전자석 철심과 건전지 쇠 겉통에 자기가 조금 남아서(잔류 자기) 건전지가 붙어 있을 수 있습니다. 이렇게 해결합니다.</p>
+<ol>
+  <li><b>역전류 펄스:</b> 끌 때 L298N으로 반대 방향 전류를 <b>10~40ms</b>만 흘려 남은 자기를 없앱니다. 길게 주면 쇠는 반대 극에도 다시 붙으므로 짧게 해야 하고, 시간은 실제로 시험해서 정합니다.</li>
+  <li><b>얇은 간격:</b> 전자석 바닥에 절연테이프를 붙이면 남은 자기 힘이 크게 줄고, − 극과 + 테두리가 전자석을 통해 합선되는 것도 막습니다.</li>
+  <li><b>놓는 높이:</b> 함 바닥 가까이(1~2cm)까지 내린 뒤 놓으면 떨어지면서 튀지 않습니다.</li>
+  <li><b>예비책:</b> 그래도 붙으면 함 위에 걸림 턱(포맥스)을 두고, 팔이 지나가며 건전지를 걸어 떼어 냅니다.</li>
+</ol>
+<pre><code>const int IN3 = 6, IN4 = 7;   // L298N B 채널 (전자석)
+void magnetOn()  { digitalWrite(IN3, HIGH); digitalWrite(IN4, LOW); }
+void magnetRelease() {
+  digitalWrite(IN3, LOW); digitalWrite(IN4, HIGH);   // 반대 방향 짧게
+  delay(20);                                         // 10~40ms 사이에서 시험
+  digitalWrite(IN4, LOW);                            // 완전히 끔
+}</code></pre>
+<p class="lead">전자석은 들고 옮기는 동안만 켜고, 쉬는 동안은 꺼서 열을 줄입니다. 양 끝의 1N4007은 보험으로 남깁니다.</p>
+</section>
+
+<section id="open">
+<h2>7. 미정 사항과 제안</h2>
+<div class="tbl"><table>
+<tr><th>항목</th><th>제안</th></tr>
+<tr><td><b>AGV</b></td><td>로봇팔 2의 놓는 자리를 <b>A / B / 불량</b> 세 곳으로 정하고, A 자리에 처음에는 상자를 둡니다. AGV를 하게 되면 같은 자리에 AGV 팔레트를 두고, A가 정해진 개수만큼 차면 Wi-Fi로 출발 신호를 보냅니다. AGV를 안 해도 라인은 그대로 동작합니다.</td></tr>
+<tr><td><b>로봇팔 1로 퍽 집기</b></td><td>퍽(+건전지+너트)은 약 50~70g입니다. 건전지가 퍽 위로 30mm 나와 있어서, 집게 손가락이 <b>건전지를 피해 퍽 옆면까지 내려가야</b> 합니다. 포맥스로 손가락을 <b>45mm 이상</b> 늘이고, 집게가 <b>40mm 넘게</b> 벌어지는지 먼저 재 보세요. 안 벌어지면 퍽 윗부분 양옆에 홈을 파서 잡는 폭을 30mm로 줄입니다.</td></tr>
+<tr><td><b>퍽 위치 알기</b></td><td>벨트를 <b>한 칸 = 자리 간격</b>으로만 움직이고(스텝 수로 이동), 각 자리의 <b>적외선 반사형 센서</b>로 "퍽이 정확히 섰다"를 확인합니다. 센서가 안 켜지면 그 자리 작업을 하지 않고 경고를 띄웁니다. 처음 위치는 기존 원점 리밋 스위치로 맞춥니다.</td></tr>
+<tr><td><b>속도 (동시 작업)</b></td><td>로봇팔 1(올리기), 갈림길, 측정, 로봇팔 2를 <b>같은 정지 시간에 동시에</b> 하면 한 칸당 약 5~6초로 처리됩니다. 로봇팔 1은 "올리는 자리가 비었을 때만" 다음 퍽을 올립니다.</td></tr>
+<tr><td><b>카메라 1차 검사</b></td><td>로봇팔 1이 칸 위에서 잠깐 멈춰 YOLO로 ① 건전지 유무 ② 극성(− 평판 / + 꼭지) ③ 외관 불량을 봅니다. 결과를 퍽 번호와 함께 PC가 기억해서 뒤 장치에 알려 줍니다.</td></tr>
+</table></div>
+<div class="note blue">예전 계획의 "집게가 약해지면 전자석으로 바꾸는 고장 대비"는 이번 구성에서 빠졌습니다. 전자석은 분류 속도를 위해 로봇팔 2에서 씁니다.</div>
+</section>
+
+<section id="buy">
+<h2>8. 추가로 사면 좋은 것 (아직 목록에 없음)</h2>
+<div class="tbl"><table>
+<tr><th>부품</th><th>수량</th><th>가격</th><th>이유</th></tr>
+<tr><td><a href="https://www.devicemart.co.kr/goods/view?no=1327421">TCRT5000 적외선 트랙킹 센서 모듈 [SZH-SSBH-003]</a></td><td>4</td><td>800원 × 4 = 3,200원</td><td>퍽 도착 센서 3곳 + 예비 1 (또는 올리는 자리)</td></tr>
+<tr><td><a href="https://www.devicemart.co.kr/goods/view?no=15961031">PCA9685 16채널 서보 드라이버 [VLT-MD032]</a></td><td>1</td><td>7,000원</td><td>로봇팔 2(MYLOOP) 서보 제어. 키트에 제어 보드가 없으면 필요</td></tr>
+<tr><td>USB 연장 케이블 (1~2m)</td><td>1</td><td>보유 확인</td><td>손목 카메라가 팔을 따라 움직이므로 여유 길이</td></tr>
+</table></div>
+<p class="lead" style="margin-top:8px">가격은 2026-11 디바이스마트 검색 기준 (부가세 별도)입니다. 나머지 부품은 <code>부품목록\부품표.html</code>(온라인)과 <code>부품목록\오프라인_구매목록.html</code>에 있습니다.</p>
+</section>
+
+<section id="safe">
+<h2>9. 안전</h2>
+<ul>
+  <li>알카라인 AA만 씁니다. 리튬 전지는 이 측정 회로와 전자석에 쓰지 않습니다.</li>
+  <li>레일과 프레임은 전기가 안 통해야 합니다. 금속은 판스프링만 쓰고, 알루미늄 파이프 속 전선 입구는 절연테이프로 감쌉니다.</li>
+  <li>부하는 0.4초만 켜고, 극성 반대일 때는 켜지 않습니다. 저항이 계속 뜨거우면 바로 전원을 끕니다.</li>
+  <li>릴레이를 NO 접점에 연결해서, 아두이노가 멈추면 컨베이어 전원도 끊기게 합니다.</li>
+  <li>불량 샘플은 외관만 바꿔 만들고, 건전지를 찌르거나 가열하지 않습니다.</li>
+</ul>
+</section>
+
+<footer>관련 파일: 시뮬레이션\라인_전체흐름_3D.html · 3D설계\측정스테이션_설계도.html · 3D설계\측정기_실린더_포고핀_3D.html · 3D설계\사각퍽_3D보기.html · 3D설계\AGV_지게차_3D.html · 전압측정_테스트\</footer>
+</main>
+</body>
+</html>

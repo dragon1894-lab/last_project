@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>반쪽판 헤드 치수</title>
+<style>
+:root{--bg:#fafaf7;--card:#f0efe9;--t:#1f1f1d;--t2:#5f5e5a;--ok:#2e7d32;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1b;--card:#2a2a28;--t:#eeeeea;--t2:#b4b2a9;--ok:#7bd88f;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--t);font-family:system-ui,"Malgun Gothic",sans-serif;padding:16px}
+.top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+@media (max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+#wrap{width:100%;height:440px;border-radius:12px;overflow:hidden;background:var(--card);cursor:grab}
+#plan{width:100%;height:440px;border-radius:12px;background:var(--card)}
+h3{font-size:15px;margin:16px 0 6px;font-weight:600}
+.row{display:flex;align-items:center;gap:12px;margin:6px 0}.row label{min-width:190px;color:var(--t2);font-size:14px}.row input{flex:1}.row span{min-width:64px;font-weight:600;text-align:right}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}.c{background:var(--card);border-radius:8px;padding:12px}.c div:first-child{font-size:13px;color:var(--t2)}.c div:last-child{font-size:18px;font-weight:600}
+.n{font-size:13px;color:var(--t2);line-height:1.6}
+</style></head><body>
+<div class="top"><div id="wrap"></div><canvas id="plan"></canvas></div>
+<h3>판 치수</h3>
+<div class="row"><label>판 길이 (벨트 방향, 가로)</label><input type="range" id="L" min="6" max="30" step="0.5" value="20"><span id="LO"></span></div>
+<div class="row"><label>판 한 장 폭 (좌우, 세로)</label><input type="range" id="Wd" min="3" max="12" step="0.5" value="7"><span id="WdO"></span></div>
+<div class="row"><label>가운데 틈</label><input type="range" id="G" min="0.3" max="4" step="0.1" value="1"><span id="GO"></span></div>
+<div class="row"><label>은색판 지름 (실측해서 맞추기)</label><input type="range" id="D" min="5" max="11" step="0.1" value="8"><span id="DO"></span></div>
+<h3>건전지 위치</h3>
+<div class="row"><label>어긋남 앞뒤 (벨트 방향)</label><input type="range" id="ox" min="-15" max="15" step="0.5" value="0"><span id="oxO"></span></div>
+<div class="row"><label>어긋남 좌우</label><input type="range" id="oy" min="-8" max="8" step="0.5" value="0"><span id="oyO"></span></div>
+<div class="row"><label>헤드 내리기</label><input type="range" id="press" min="0" max="100" step="1" value="100"><span id="pressO"></span></div>
+<div class="cards">
+ <div class="c"><div>GND 판 (전류)</div><div id="sA">-</div></div>
+ <div class="c"><div>A1 판 (측정)</div><div id="sB">-</div></div>
+ <div class="c"><div>결과</div><div id="sR">-</div></div>
+ <div class="c"><div>허용 범위 앞뒤</div><div id="tX">-</div></div>
+ <div class="c"><div>허용 범위 좌우</div><div id="tY">-</div></div>
+</div>
+<div class="n">왼쪽 3D: 드래그로 회전, 휠로 확대 · 오른쪽: 위에서 본 모습 (초록 = 은색판이 판에 닿는 부분)<br>
+주황 = GND 판, 보라 = A1 판, 흰 띠 = 절연 틈, 은색 = − 은색판(필름보다 0.5mm 튀어나옴), 파랑 = 건전지(Ø14.5)<br>
+허용 범위 좌우 = 은색판 반지름 − 틈/2 · 허용 범위 앞뒤 = 판 길이/2 + 은색판 반지름 − 1mm(여유)</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const W=$('wrap'),H=440;
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(devicePixelRatio);R.setSize(W.clientWidth,H);W.appendChild(R.domElement);
+const S=new THREE.Scene();const C=new THREE.PerspectiveCamera(35,W.clientWidth/H,0.1,500);
+S.add(new THREE.AmbientLight(0xffffff,0.65));const Lt=new THREE.DirectionalLight(0xffffff,0.7);Lt.position.set(30,60,40);S.add(Lt);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const belt=new THREE.Mesh(new THREE.BoxGeometry(100,1,44),M(0x3a3a3a));belt.position.y=-0.5;S.add(belt);
+const puck=new THREE.Mesh(new THREE.BoxGeometry(30,8,30),M(0x1c1c1c));puck.position.y=4;S.add(puck);
+const bat=new THREE.Group();S.add(bat);
+const body=new THREE.Mesh(new THREE.CylinderGeometry(7.25,7.25,12,48),M(0x2f6fb3));body.position.y=8;bat.add(body);
+const film=new THREE.Mesh(new THREE.CylinderGeometry(7.25,7.25,0.3,48),M(0x24588f));film.position.y=14.15;bat.add(film);
+const capM=M(0xd8d8d8);let cap=null;
+const FILM_TOP=14.3,CAP_H=0.5,CAP_TOP=FILM_TOP+CAP_H;
+const head=new THREE.Group();S.add(head);
+const pA=new THREE.Mesh(new THREE.BoxGeometry(1,0.6,1),M(0xc87533));
+const pB=new THREE.Mesh(new THREE.BoxGeometry(1,0.6,1),M(0x7f77dd));
+const ins=new THREE.Mesh(new THREE.BoxGeometry(1,0.6,1),M(0xf5f5f5));
+const base=new THREE.Mesh(new THREE.BoxGeometry(1,2,1),M(0x8a8a8a));
+const rod=new THREE.Mesh(new THREE.CylinderGeometry(2,2,20,24),M(0x9a9a9a));
+head.add(pA,pB,ins,base,rod);
+const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(-46,1,19),18,0xffaa00,4,3);S.add(arrow);
+let th=0.9,ph=0.55,dist=80,drag=null;
+function cam(){C.position.set(dist*Math.cos(ph)*Math.sin(th),10+dist*Math.sin(ph),dist*Math.cos(ph)*Math.cos(th));C.lookAt(0,13,0);}
+W.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];W.setPointerCapture(e.pointerId)});
+W.addEventListener('pointermove',e=>{if(!drag)return;th-=(e.clientX-drag[0])*0.01;ph=Math.max(0.05,Math.min(1.5,ph+(e.clientY-drag[1])*0.01));drag=[e.clientX,e.clientY];draw()});
+W.addEventListener('pointerup',()=>drag=null);
+W.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(25,Math.min(170,dist+e.deltaY*0.05));draw()},{passive:false});
+function hitRect(cx,cy,r,x0,x1,y0,y1){const dx=Math.max(x0-cx,0,cx-x1),dy=Math.max(y0-cy,0,cy-y1);return dx*dx+dy*dy<r*r;}
+const P=$('plan'),ctx=P.getContext('2d');
+function plan(L,w,g,r,ox,oy,tA,tB){
+ const dpr=devicePixelRatio,cw=P.clientWidth,chh=P.clientHeight;P.width=cw*dpr;P.height=chh*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,cw,chh);const s=Math.min(cw/36,chh/36),cx=cw/2,cy=chh/2;
+ const X=x=>cx+x*s,Y=y=>cy-y*s;
+ const css=getComputedStyle(document.body);
+ ctx.fillStyle='#2f6fb3';ctx.beginPath();ctx.arc(X(ox),Y(oy),7.25*s,0,7);ctx.fill();
+ ctx.globalAlpha=0.55;ctx.fillStyle='#c87533';ctx.fillRect(X(-L/2),Y(g/2+w),L*s,w*s);
+ ctx.fillStyle='#7f77dd';ctx.fillRect(X(-L/2),Y(-g/2),L*s,w*s);ctx.globalAlpha=1;
+ ctx.fillStyle='#d8d8d8';ctx.beginPath();ctx.arc(X(ox),Y(oy),r*s,0,7);ctx.fill();
+ ctx.save();ctx.beginPath();ctx.arc(X(ox),Y(oy),r*s,0,7);ctx.clip();ctx.fillStyle='#2fbf71';
+ if(tA)ctx.fillRect(X(-L/2),Y(g/2+w),L*s,w*s);if(tB)ctx.fillRect(X(-L/2),Y(-g/2),L*s,w*s);ctx.restore();
+ ctx.strokeStyle=css.getPropertyValue('--t2');ctx.lineWidth=1;ctx.strokeRect(X(-L/2),Y(g/2+w),L*s,(2*w+g)*s);
+ ctx.fillStyle=css.getPropertyValue('--t');ctx.font='12px system-ui';ctx.fillText('GND',X(-L/2)+4,Y(g/2+w)+14);ctx.fillText('A1',X(-L/2)+4,Y(-g/2)+14);
+ ctx.fillStyle=css.getPropertyValue('--t2');ctx.fillText('위에서 본 모습  → 벨트 방향',8,16);
+}
+let lastD=-1;
+function draw(){
+ const L=+$('L').value,w=+$('Wd').value,g=+$('G').value,D=+$('D').value,r=D/2,ox=+$('ox').value,oy=+$('oy').value,p=+$('press').value/100;
+ $('LO').textContent=L+' mm';$('WdO').textContent=w+' mm';$('GO').textContent=g.toFixed(1)+' mm';$('DO').textContent=D.toFixed(1)+' mm';
+ $('oxO').textContent=ox+' mm';$('oyO').textContent=oy+' mm';$('pressO').textContent=Math.round(p*100)+'%';
+ if(D!==lastD){if(cap)bat.remove(cap);cap=new THREE.Mesh(new THREE.CylinderGeometry(r,r,CAP_H,48),capM);cap.position.y=FILM_TOP+CAP_H/2;bat.add(cap);lastD=D;}
+ bat.position.set(ox,0,-oy);
+ pA.scale.set(L,1,w);pA.position.set(0,0.3,-(g/2+w/2));
+ pB.scale.set(L,1,w);pB.position.set(0,0.3,(g/2+w/2));
+ ins.scale.set(L,1,g);ins.position.set(0,0.3,0);
+ base.scale.set(L+2,1,2*w+g+2);base.position.set(0,1.6,0);rod.position.set(0,12.6,0);
+ head.position.y=CAP_TOP+14*(1-p);
+ const down=p>0.98;
+ const tA=down&&hitRect(ox,oy,r,-L/2,L/2,g/2,g/2+w),tB=down&&hitRect(ox,oy,r,-L/2,L/2,-g/2-w,-g/2);
+ pA.material.color.set(tA?0x2fbf71:0xc87533);pB.material.color.set(tB?0x2fbf71:0x7f77dd);
+ const ok='var(--ok)',bad='var(--bad)';
+ if(!down){['sA','sB','sR'].forEach(i=>{$(i).textContent='대기';$(i).style.color='var(--t2)'});}
+ else{$('sA').textContent=tA?'은색판 닿음':'필름에만 닿음';$('sB').textContent=tB?'은색판 닿음':'필름에만 닿음';
+  $('sA').style.color=tA?ok:bad;$('sB').style.color=tB?ok:bad;
+  if(tA&&tB){$('sR').textContent='4선식 OK';$('sR').style.color=ok;}
+  else if(tA){$('sR').textContent='1Ω 근처 (A1 빠짐)';$('sR').style.color=bad;}
+  else if(tB){$('sR').textContent='0Ω (GND 빠짐)';$('sR').style.color=bad;}
+  else{$('sR').textContent='접촉 실패';$('sR').style.color=bad;}}
+ const ty=r-g/2,tx=L/2+r-1;
+ $('tX').textContent=tx>0?'±'+tx.toFixed(1)+' mm':'없음';
+ $('tY').textContent=ty>0?'±'+ty.toFixed(1)+' mm':'없음';$('tY').style.color=ty<2?bad:'';
+ cam();R.render(S,C);plan(L,w,g,r,ox,oy,tA,tB);
+}
+['L','Wd','G','D','ox','oy','press'].forEach(id=>$(id).addEventListener('input',draw));
+addEventListener('resize',()=>{R.setSize(W.clientWidth,H);C.aspect=W.clientWidth/H;C.updateProjectionMatrix();draw()});
+draw();
+</script></body></html>

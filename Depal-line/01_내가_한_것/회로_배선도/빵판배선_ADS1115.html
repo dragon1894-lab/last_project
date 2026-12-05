@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADS1115 빵판 배선</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#16202b;--muted:#5b6777;--rule:#dce1e8;--accent:#1b5fd1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:0 16px}
+main{max-width:1100px;margin:0 auto;padding:20px 0 40px}
+h1{font-size:21px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 12px}
+.board{background:#fff;border:1px solid var(--rule);border-radius:12px;padding:8px;overflow-x:auto}
+.board svg{display:block;width:100%;min-width:820px;height:auto}
+.board svg text{font-family:"Malgun Gothic",sans-serif}
+.cols{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:14px}
+.cols>*{min-width:0}
+@media (max-width:820px){.cols{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:12.5px}
+.sw{display:inline-block;width:22px;height:6px;border-radius:3px;vertical-align:middle;margin-right:6px}
+ol{margin:0;padding-left:20px}
+li{margin:3px 0}
+code{font-size:12.5px}
+#hover{color:var(--accent);font-weight:700;min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+<h1>ADS1115 전압 측정 빵판 배선 (부하는 손으로)</h1>
+<p class="sub">빵판 구멍 위치를 열 번호(1~30)와 행(a~j)으로 정확히 표시. 점선 노란 선은 측정할 때만 1초 대는 점퍼선. 선이나 부품에 마우스를 올리면 이름이 나와요.</p>
+<div class="board"><svg id="bb" viewBox="0 0 900 470"></svg></div>
+<p id="hover"></p>
+<div class="cols">
+<div class="card">
+<table id="wires"><tr><th>선 / 부품</th><th>한쪽 끝</th><th>다른 쪽 끝</th></tr></table>
+</div>
+<div class="card">
+<b>꽂는 순서</b>
+<ol>
+<li>ADS1115를 <b>e행 3~12열</b>에 꽂음 (핀 이름이 위쪽: VDD가 3열)</li>
+<li>아두이노 5V·GND → 위쪽 + / − 레일</li>
+<li>VDD, GND, ADDR, SCL, SDA 점퍼선</li>
+<li>10kΩ 2개, 3.3Ω 1개 꽂기</li>
+<li>AA 홀더 빨강을 <b>g22</b>, 검정을 <b>g26</b>에</li>
+<li>j26 → 아래 − 레일, 아래 − 레일 → 위 − 레일 연결</li>
+<li>j29에 노란 점퍼선을 꽂고, 측정할 때만 끝을 아래 − 레일에 1초</li>
+</ol>
+<p class="sub" style="margin-top:8px">빵판은 같은 열의 a~e(위 5칸), f~j(아래 5칸)끼리만 이어져 있고 가운데 홈을 건너면 끊김. 레일은 가로로 이어짐.</p>
+</div>
+</div>
+</main>
+<script>
+(function(){
+const svg = document.getElementById('bb'), NS = 'http://www.w3.org/2000/svg';
+const G = 20, X0 = 250, COLS = 30;
+const ROWS = {a:98, b:118, c:138, d:158, e:178, f:228, g:248, h:268, i:288, j:308};
+const RAIL = {tp:52, tn:70, bp:356, bn:374};
+const hx = c => X0 + (c - 1) * G;
+const H = (c, r) => [hx(c), ROWS[r]];
+const RL = (name, c) => [hx(c) + 10, RAIL[name]];
+function el(tag, attrs, parent = svg){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+function txt(x, y, s, o = {}){ const t = el('text', Object.assign({x, y, 'font-size':11, fill:'#3d4450', 'text-anchor':'middle', 'dominant-baseline':'central'}, o)); t.textContent = s; return t; }
+const hov = document.getElementById('hover');
+function tip(node, s){ node.style.cursor = 'pointer'; node.addEventListener('mouseenter', () => hov.textContent = s); node.addEventListener('mouseleave', () => hov.textContent = ''); }
+
+// 빵판
+el('rect', {x:X0 - 30, y:30, width:COLS * G + 40, height:366, rx:10, fill:'#f4f1e8', stroke:'#cfc8b4'});
+el('rect', {x:X0 - 30, y:196, width:COLS * G + 40, height:14, fill:'#e6e0cf'});
+for (const [k, color] of [['tp', '#d33'], ['tn', '#2563c9'], ['bp', '#d33'], ['bn', '#2563c9']]){
+  el('line', {x1:X0 - 20, y1:RAIL[k] + (k.endsWith('p') ? -9 : 9), x2:X0 + COLS * G - 10, y2:RAIL[k] + (k.endsWith('p') ? -9 : 9), stroke:color, 'stroke-width':1.2});
+  for (let c = 1; c <= COLS - 1; c++) if (c % 6 !== 0) el('rect', {x:hx(c) + 7, y:RAIL[k] - 3, width:6, height:6, rx:1, fill:'#5b5648'});
+  txt(X0 - 40, RAIL[k], k.endsWith('p') ? '+' : '−', {'font-size':14, fill:color, 'font-weight':700});
+}
+for (let c = 1; c <= COLS; c++){
+  for (const r in ROWS) el('rect', {x:hx(c) - 3, y:ROWS[r] - 3, width:6, height:6, rx:1, fill:'#5b5648'});
+  if (c === 1 || c % 5 === 0){ txt(hx(c), ROWS.a - 14, c, {'font-size':10, fill:'#8a8270'}); txt(hx(c), ROWS.j + 14, c, {'font-size':10, fill:'#8a8270'}); }
+}
+for (const r in ROWS){ txt(X0 - 16, ROWS[r], r, {'font-size':10, fill:'#8a8270'}); txt(hx(COLS) + 14, ROWS[r], r, {'font-size':10, fill:'#8a8270'}); }
+
+// 아두이노 (헤더만)
+el('rect', {x:20, y:40, width:150, height:330, rx:10, fill:'#0f7c8c', stroke:'#0b5f6b'});
+txt(95, 62, 'Arduino Uno', {fill:'#fff', 'font-size':13, 'font-weight':700});
+const ARD = {'5V':[150, 120], 'GND':[150, 150], 'A4':[150, 250], 'A5':[150, 280]};
+for (const k in ARD){ el('rect', {x:ARD[k][0] - 6, y:ARD[k][1] - 7, width:22, height:14, rx:2, fill:'#1b1d21'}); txt(ARD[k][0] - 30, ARD[k][1], k, {fill:'#fff', 'font-size':12, 'font-weight':700}); }
+const ap = k => [ARD[k][0] + 5, ARD[k][1]];
+txt(95, 200, 'USB로 PC 연결', {fill:'#d8f1f4', 'font-size':11});
+
+// 선
+const table = document.getElementById('wires');
+function wire(pts, color, label, a, b, dash){
+  const g = el('g', {});
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+  el('path', {d, fill:'none', stroke:'#00000030', 'stroke-width':6, 'stroke-linecap':'round', 'stroke-linejoin':'round'}, g);
+  el('path', Object.assign({d, fill:'none', stroke:color, 'stroke-width':4, 'stroke-linecap':'round', 'stroke-linejoin':'round'}, dash ? {'stroke-dasharray':'7 6'} : {}), g);
+  for (const p of [pts[0], pts[pts.length - 1]]) el('circle', {cx:p[0], cy:p[1], r:3.2, fill:color, stroke:'#222', 'stroke-width':.8}, g);
+  tip(g, label + ': ' + a + ' → ' + b);
+  const tr = document.createElement('tr'); tr.innerHTML = `<td><span class="sw" style="background:${color}"></span>${label}</td><td>${a}</td><td>${b}</td>`; table.appendChild(tr);
+}
+function resistor(p1, p2, bands, label, a, b){
+  const g = el('g', {});
+  const [x1, y1] = p1, [x2, y2] = p2, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  el('line', {x1, y1, x2, y2, stroke:'#9aa0a6', 'stroke-width':2}, g);
+  const ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  const body = el('g', {transform:`translate(${mx} ${my}) rotate(${ang})`}, g);
+  el('rect', {x:-22, y:-7, width:44, height:14, rx:6, fill:'#e8cfa0', stroke:'#a8895a'}, body);
+  bands.forEach((c, i) => el('rect', {x:-14 + i * 7, y:-7, width:3.5, height:14, fill:c}, body));
+  for (const p of [p1, p2]) el('circle', {cx:p[0], cy:p[1], r:2.6, fill:'#9aa0a6'}, g);
+  tip(g, label + ': ' + a + ' ↔ ' + b);
+  const tr = document.createElement('tr'); tr.innerHTML = `<td><b>${label}</b></td><td>${a}</td><td>${b}</td>`; table.appendChild(tr);
+}
+
+// ADS1115 모듈: e행 3~12열
+const PINS = ['VDD','GND','SCL','SDA','ADDR','ALRT','A0','A1','A2','A3'];
+const mod = el('g', {});
+el('rect', {x:hx(3) - 12, y:ROWS.e - 6, width:9 * G + 24, height:58, rx:4, fill:'#2b3fa0', stroke:'#1c2a70'}, mod);
+el('rect', {x:hx(7) - 2, y:ROWS.e + 18, width:36, height:20, fill:'#111'}, mod);
+txt(hx(7) + 16, ROWS.e + 46, 'ADS1115', {fill:'#fff', 'font-size':11, 'font-weight':700}).remove();
+PINS.forEach((p, i) => { el('rect', {x:hx(3 + i) - 3.5, y:ROWS.e - 3.5, width:7, height:7, fill:'#e8c547'}, mod); const t = txt(hx(3 + i), ROWS.e + 11, p, {fill:'#fff', 'font-size':8.5}); mod.appendChild(t); });
+const lab = txt(hx(10) + 6, ROWS.e + 30, 'ADS1115', {fill:'#fff', 'font-size':11, 'font-weight':700}); mod.appendChild(lab);
+tip(mod, 'ADS1115: e행 3~12열 (VDD=3, GND=4, SCL=5, SDA=6, ADDR=7, ALRT=8, A0=9, A1=10)');
+
+// AA 홀더 (아래쪽 밖)
+const bh = el('g', {});
+el('rect', {x:hx(20), y:410, width:150, height:44, rx:6, fill:'#222', stroke:'#000'}, bh);
+el('rect', {x:hx(20) + 14, y:419, width:122, height:26, rx:5, fill:'#2c4a8a'}, bh);
+txt(hx(20) + 75, 432, 'AA 홀더 1구', {fill:'#fff', 'font-size':11, 'font-weight':700}).remove();
+bh.appendChild(txt(hx(20) + 75, 432, 'AA 홀더 1구', {fill:'#fff', 'font-size':11, 'font-weight':700}));
+tip(bh, 'AA 홀더: 빨강 → g22, 검정 → g26');
+
+// ---- 배선 (모두 구멍 좌표 기준) ----
+wire([ap('5V'), [200, 120], [200, RAIL.tp], RL('tp', 1)], '#e53935', '빨강 점퍼', '아두이노 5V', '위 + 레일 (1열 옆)');
+wire([ap('GND'), [210, 150], [210, RAIL.tn], RL('tn', 1)], '#222', '검정 점퍼', '아두이노 GND', '위 − 레일 (1열 옆)');
+wire([H(3, 'a'), [hx(3), RAIL.tp + 14], RL('tp', 2)], '#e53935', '빨강 점퍼', 'a3 (VDD)', '위 + 레일');
+wire([H(4, 'b'), [hx(4) + 10, RAIL.tn]], '#222', '검정 점퍼', 'b4 (GND)', '위 − 레일');
+wire([H(7, 'b'), [hx(7) + 10, RAIL.tn]], '#222', '검정 점퍼', 'b7 (ADDR)', '위 − 레일');
+wire([H(5, 'a'), [hx(5), 30], [222, 30], [222, 280], ap('A5')], '#f2b705', '노랑 점퍼', 'a5 (SCL)', '아두이노 A5');
+wire([H(6, 'c'), [hx(6) - 8, ROWS.c], [hx(6) - 8, 22], [230, 22], [230, 250], ap('A4')], '#2e9e4f', '초록 점퍼', 'c6 (SDA)', '아두이노 A4');
+resistor(H(9, 'c'), H(15, 'c'), ['#7b4a12', '#111', '#f57c00', '#c9a227'], '10kΩ ① (갈·검·주)', 'c9 (A0)', 'c15');
+resistor(H(10, 'a'), H(17, 'a'), ['#7b4a12', '#111', '#f57c00', '#c9a227'], '10kΩ ② (갈·검·주)', 'a10 (A1)', 'a17');
+wire([H(15, 'd'), [hx(15), 205], [hx(22), 205], H(22, 'f')], '#8e44ad', '보라 점퍼 (+ 측정선)', 'd15', 'f22 (건전지 +)');
+wire([H(17, 'c'), [hx(17) + 8, ROWS.c], [hx(17) + 8, 214], [hx(26), 214], H(26, 'f')], '#1976d2', '파랑 점퍼 (− 측정선)', 'c17', 'f26 (건전지 −)');
+wire([[hx(21) + 10, 410], [hx(22), 340], H(22, 'g')], '#e53935', 'AA 홀더 빨강 선', '홀더 +', 'g22');
+wire([[hx(26) + 10, 410], [hx(26), 340], H(26, 'g')], '#222', 'AA 홀더 검정 선', '홀더 −', 'g26');
+resistor(H(22, 'h'), H(29, 'h'), ['#f57c00', '#f57c00', '#c9a227', '#c9a227'], '3.3Ω 2W (주·주·금)', 'h22 (건전지 +)', 'h29');
+wire([H(26, 'j'), [hx(26) + 10, RAIL.bn]], '#222', '검정 점퍼', 'j26 (건전지 −)', '아래 − 레일');
+wire([RL('bn', 29), [hx(30) + 26, RAIL.bn], [hx(30) + 26, RAIL.tn], RL('tn', 29)], '#222', '검정 점퍼 (레일 잇기)', '아래 − 레일 끝', '위 − 레일 끝');
+wire([H(29, 'j'), [hx(29), 334], [hx(28) + 10, RAIL.bn - 6]], '#f2b705', '노랑 점퍼 (부하, 1초만)', 'j29', '아래 − 레일에 잠깐 댐', true);
+})();
+</script>
+</body>
+</html>

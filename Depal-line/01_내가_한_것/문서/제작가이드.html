@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AA 분류 라인 제작 가이드</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#16202b;--muted:#5b6777;--rule:#dce1e8;--accent:#1b5fd1;--soft:#e7effc;--warn:#a86a12;--ok:#1f8a4c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--soft:#1a2942;--warn:#e2a64a;--ok:#52c483;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--soft:#1a2942;--warn:#e2a64a;--ok:#52c483;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:0 16px}
+main{max-width:960px;margin:0 auto;padding:28px 0 56px}
+h1{font-size:25px;margin:0 0 4px}
+h2{font-size:19px;margin:0 0 10px}
+h3{font-size:14px;margin:12px 0 4px;color:var(--muted)}
+.sub{color:var(--muted);margin:0 0 14px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px;padding:0;list-style:none}
+.toc a{display:inline-block;padding:3px 11px;border:1px solid var(--rule);border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:13.5px}
+section{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid>*{min-width:0}
+@media (max-width:720px){.grid{grid-template-columns:1fr}}
+ul,ol{margin:0;padding-left:20px}
+li{margin:3px 0}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:999px;border:1.5px solid currentColor;margin-left:4px;white-space:nowrap}
+.have{color:var(--ok)}.buy{color:var(--accent)}.off{color:var(--warn)}
+.note{background:var(--soft);border-radius:8px;padding:8px 12px;margin-top:10px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:13px}
+.wrap{overflow-x:auto}
+code{font-size:13px;background:var(--soft);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>AA 분류 라인 제작 가이드</h1>
+<p class="sub">무엇을 무엇으로, 어떤 순서로 만드는지 한 장에 정리 (2026-11-06). 표시: <span class="tag have">있음</span> 가지고 있음 · <span class="tag buy">온라인</span> 부품표·구매목록 CSV · <span class="tag off">오프라인</span> 다이소·철물점</p>
+<ul class="toc">
+<li><a href="#tools">공구</a></li><li><a href="#circuit">1 전압 측정 회로</a></li><li><a href="#stand">2 측정 거치대</a></li><li><a href="#head">3 측정 헤드</a></li><li><a href="#puck">4 사각 퍽</a></li><li><a href="#rail">5 레일·판스프링</a></li><li><a href="#booth">6 검사 부스</a></li><li><a href="#magnet">7 전자석·L298N</a></li><li><a href="#agv">8 AGV 지게차</a></li><li><a href="#etc">9 원점·전원·분류함</a></li><li><a href="#order">순서</a></li><li><a href="#buy">더 살 것</a></li>
+</ul>
+
+<section id="tools">
+<h2>공구</h2>
+<ul>
+<li>드라이버, 납땜 도구, 커터칼, 자, 사포, 멀티미터(저항·전압) <span class="tag have">있음</span></li>
+<li>톱(목공톱·실톱), 송곳 <span class="tag off">다이소</span></li>
+<li>드릴은 없어도 됨: 나무에는 꺾쇠에 들어 있는 나사못을 드라이버로 박고, 볼트는 꺾쇠 구멍에 끼움</li>
+</ul>
+</section>
+
+<section id="circuit">
+<h2>1. 전압 측정 회로</h2>
+<div class="grid">
+<div><h3>재료</h3><ul>
+<li>ADS1115, IRLZ44N, 3.3Ω 2W (또는 10Ω 1W × 3 병렬), 10kΩ × 3, AA 홀더 1구 <span class="tag off">오프라인</span></li>
+<li>만능기판 GA3 100×100 (잘라서), 아두이노, 브레드보드, 점퍼선 <span class="tag have">있음</span></li>
+</ul></div>
+<div><h3>만드는 순서</h3><ol>
+<li>브레드보드에 회로도대로 꽂고 AA 홀더로 시험 (<code>전압측정_테스트</code> 폴더의 회로도·코드)</li>
+<li>멀티미터와 전압이 3mV 안으로 같은지 확인</li>
+<li>새것·쓰던 것·다 쓴 것 데이터를 모아 등급 기준 정하기</li>
+<li>잘 되면 만능기판을 50×50으로 잘라 납땜으로 옮김</li>
+</ol></div>
+</div>
+<div class="note">측정선(ADS1115로 가는 선)과 부하선(큰 전류)은 건전지 단자에서 따로 뽑기. 거꾸로 꽂힌 건전지는 −전압으로 읽히면 부하를 켜지 않고 바로 헤드를 올림.</div>
+</section>
+
+<section id="stand">
+<h2>2. 측정 거치대 (기둥 + 위팔)</h2>
+<div class="grid">
+<div><h3>재료</h3><ul>
+<li>나무 각재 20×20mm 약 50cm <span class="tag off">철물점·다이소</span></li>
+<li>MDF 판 (다이소 MDF 클립보드 1,500원, 집게 떼고 사용) <span class="tag off">다이소</span></li>
+<li>ㄱ자 꺾쇠 20mm 4~6개 + 나사못 <span class="tag buy">온라인</span></li>
+<li>C클램프 1~2개 <span class="tag off">철물점</span></li>
+</ul></div>
+<div><h3>만드는 순서</h3><ol>
+<li>실측: 책상 → 벨트 윗면 높이 H, 컨베이어 옆 → 벨트 가운데 거리 D</li>
+<li>각재 자르기: 기둥 = H + 약 19cm, 위팔 = D + 약 3cm</li>
+<li>바닥판에 기둥을 꺾쇠 2개로, 기둥 위에 위팔을 꺾쇠 2개로 직각 고정</li>
+<li>기둥 앞면에 얇은 나무 막대 2개를 6~7mm 간격으로 붙여 헤드 돌기 홈 만들기</li>
+<li>컨베이어 옆에 C클램프로 바닥판 고정</li>
+</ol></div>
+</div>
+<div class="note">우드락으로 기둥을 만들면 휘어서 핀 높이가 흔들림. 기둥만큼은 나무로.</div>
+</section>
+
+<section id="head">
+<h2>3. 측정 헤드 (실린더 + 포고핀)</h2>
+<div class="grid">
+<div><h3>재료</h3><ul>
+<li>전기 실린더 LA-T8 15mm (실린더만) <span class="tag buy">온라인</span></li>
+<li>포고핀 SP2597 2개 (10개 묶음) <span class="tag buy">온라인</span></li>
+<li>헤드 몸통·홀더판: 3D 출력, 또는 우드락 여러 장 겹쳐 붙이기 <span class="tag off">우드락</span></li>
+<li>M4 볼트·너트, M5·M6 너트(무게추) <span class="tag have">볼트 세트</span></li>
+<li>AWG26 전선 <span class="tag buy">온라인</span>, 절연테이프 <span class="tag have">있음</span></li>
+</ul></div>
+<div><h3>만드는 순서</h3><ol>
+<li>포고핀 꼬리에 빨강(감지)·검정(부하) 전선 납땜, 절연테이프</li>
+<li>홀더판 구멍에 핀을 위에서 끼우고 몸통을 덮어 칼라를 끼워 고정 (본드)</li>
+<li>몸통에 너트 무게추 넣기 (헤드 전체 50~80g)</li>
+<li>U 브래킷으로 실린더를 위팔 끝에 나사못 고정, 뒤 구멍은 꺾쇠 + M4 볼트</li>
+<li>로드 끝을 헤드 위 긴 구멍에 M4 볼트로 헐렁하게 연결 (너트 2개로 잠금)</li>
+<li>끝까지 내렸을 때 핀이 − 극에 닿고 긴 구멍에 3mm 남게 높이 조정 (와셔)</li>
+</ol></div>
+</div>
+<div class="note">포고핀 치수(몸통 Ø2.0 추정)는 받으면 캘리퍼로 확인. 핀은 − 극 판 안쪽(약 Ø8)에만 닿게. 3D 보기: <code>3D설계/측정기_실린더_포고핀_3D.html</code></div>
+</section>
+
+<section id="puck">
+<h2>4. 사각 퍽 (2~3개)</h2>
+<div class="grid">
+<div><h3>재료</h3><ul>
+<li>우드락 5T, 우드락 본드, 저온 글루건 <span class="tag off">다이소</span></li>
+<li>스프링 키트 볼록판(바닥 + 극) <span class="tag buy">온라인</span></li>
+<li>니켈 플레이트 0.15 × 8mm (옆면 접점) <span class="tag buy">온라인</span></li>
+<li>M6 너트 무게추 <span class="tag have">볼트 세트</span>, 얇은 플라스틱판(바닥 보호, 선택)</li>
+</ul></div>
+<div><h3>만드는 순서</h3><ol>
+<li>우드락 40×40 5장 → 위 4장에 Ø15.5 구멍 → 본드로 겹쳐 높이 25mm</li>
+<li>바닥 장에 너트 자리 파고 M6 너트를 저온 글루건으로 고정</li>
+<li>바닥판 뒤에 전선 납땜 → 구멍 바닥에 넣고 전선을 옆면으로</li>
+<li>니켈판 끝에 전선 납땜 → 양면테이프로 옆면(바닥에서 10~20mm)에 붙임. 레일 양쪽에 판스프링을 달면 마주 보는 두 면에</li>
+<li>멀티미터로 바닥판 ↔ 니켈판 0Ω 근처 확인</li>
+</ol></div>
+</div>
+<div class="note">순간접착제·일반 본드는 우드락을 녹임. 납땜은 항상 붙이기 전에. 3D 보기: <code>3D설계/사각퍽_3D보기.html</code></div>
+</section>
+
+<section id="rail">
+<h2>5. 가이드 레일 + 판스프링</h2>
+<div class="grid">
+<div><h3>재료</h3><ul>
+<li>우드락(또는 각재) 레일 2줄 <span class="tag off">다이소</span></li>
+<li>니켈 플레이트로 판스프링 2개 <span class="tag buy">온라인</span></li>
+<li>ㄱ자 꺾쇠 4개 <span class="tag buy">온라인</span></li>
+</ul></div>
+<div><h3>만드는 순서</h3><ol>
+<li>레일 간격 = 퍽 폭 + 2mm (각 1mm 여유)로 컨베이어 양옆에 꺾쇠로 고정</li>
+<li>니켈판 30mm를 가운데가 2~3mm 볼록한 활 모양으로 휨</li>
+<li>측정 위치 양쪽 레일에 한쪽 끝은 고정, 다른 끝은 홈에 끼우기만</li>
+<li>고정한 끝에 전선 납땜 → 둘을 묶어 + 측정선으로 (나중에 감지/부하로 나눌 수 있음)</li>
+</ol></div>
+</div>
+<div class="note">레일과 컨베이어 프레임은 전기가 안 통해야 함. 금속은 판스프링만.</div>
+</section>
+
+<section id="booth">
+<h2>6. 검사 부스 (YOLO 카메라)</h2>
+<ul>
+<li>재료: 검정 보드롱, LED 스트립, 기름종이(확산), 카메라 <span class="tag off">다이소</span> <span class="tag have">카메라</span></li>
+<li>보드롱으로 컨베이어 위를 덮는 터널을 만들고, 천장 안쪽에 LED를 둥글게 붙인 뒤 기름종이로 덮어 빛을 고르게</li>
+<li>카메라는 천장 가운데 구멍에 꺾쇠 1개로 고정, 아래(− 극 쪽)를 보게</li>
+<li>조명·카메라 위치를 고정한 뒤 사진을 모아 YOLO 학습</li>
+</ul>
+</section>
+
+<section id="magnet">
+<h2>7. 전자석 + L298N</h2>
+<ul>
+<li>재료: 전자석 12V 25N, L298N, 1N4007, INA219 <span class="tag buy">온라인</span>, 파워서플라이 12V <span class="tag have">있음</span></li>
+<li>L298N B 채널(OUT3·OUT4)에 전자석, 양 끝에 1N4007 거꾸로 (줄무늬가 +쪽)</li>
+<li>전자석 바닥에 절연테이프 (건전지 − 극과 + 테두리가 이어지지 않게)</li>
+<li>먼저 AA를 − 쪽 평평한 면으로 들어 올리는지 시험 → 그다음 로봇팔 장착 위치 결정</li>
+<li>INA219는 집게 서보 전원선에 넣어 쥐는 전류로 고장 판단</li>
+</ul>
+</section>
+
+<section id="agv">
+<h2>8. AGV 지게차</h2>
+<div class="grid">
+<div><h3>재료</h3><ul>
+<li>ACEBOTT ESP32 AGV <span class="tag have">있음</span></li>
+<li>SG90 <span class="tag off">오프라인</span> (측정 헤드는 실린더라 지게차에 사용)</li>
+<li>마스트·캐리지·랙·피니언: 3D 출력 또는 우드락·아이스크림 막대 <span class="tag off">다이소</span></li>
+<li>ㄱ자 꺾쇠 2개 <span class="tag buy">온라인</span>, M3 볼트, M6 너트(무게추) <span class="tag have">볼트 세트</span></li>
+</ul></div>
+<div><h3>만드는 순서</h3><ol>
+<li>차체 앞 위에 꺾쇠 2개로 마스트(레일 2개) 고정. 바닥 적외선 센서는 가리지 않게</li>
+<li>캐리지에 포크 2개(60mm, 간격 35)와 랙을 붙여 레일에 끼움</li>
+<li>SG90을 마스트 뒤판에 달고 피니언(반지름 8)을 랙에 맞물림 → 180°에 25mm</li>
+<li>차 뒤에 무게추, SG90은 ESP32 서보 포트에</li>
+<li>우드락 팔레트(70×70, 다리 3줄 높이 12) 만들기, 바닥에 검정 테이프 라인·정지선</li>
+</ol></div>
+</div>
+<div class="note">실제 차 크기를 재서 브래킷 위치를 맞추기. 3D 보기: <code>3D설계/AGV_지게차_3D.html</code></div>
+</section>
+
+<section id="etc">
+<h2>9. 원점 스위치 · 전원 차단 · 분류함</h2>
+<ul>
+<li>리밋 스위치를 컨베이어 출발 끝에 꺾쇠로 고정, 퍽이 돌아오면 눌리는 높이 <span class="tag buy">온라인</span></li>
+<li>릴레이 모듈 NO 접점에 컨베이어 12V를 연결 (아두이노가 꺼지면 전원도 끊김) <span class="tag buy">온라인</span></li>
+<li>분류함 4개: A(AGV 팔레트), B, 불량, 재분류(컨베이어 끝). 작은 상자·컵</li>
+<li>모든 GND(파워서플라이 −, 아두이노, L298N, AGV 신호)는 하나로 묶기</li>
+</ul>
+</section>
+
+<section id="order">
+<h2>만드는 순서 (추천)</h2>
+<ol>
+<li>주문 (온라인 + 오프라인) · 기다리는 동안 컨베이어·로봇팔·AGV 실측</li>
+<li>전압 측정 회로 시험 (AA 홀더)</li>
+<li>전자석 + L298N 시험 → 로봇팔 장착</li>
+<li>사각 퍽 + 레일 + 판스프링 → 측정 거치대 + 헤드</li>
+<li>컨베이어 왕복·원점 코드 (Wokwi 코드 기반)</li>
+<li>검사 부스 + YOLO 데이터 수집·학습</li>
+<li>AGV 지게차 → 전체 통합·시연</li>
+</ol>
+</section>
+
+<section id="buy">
+<h2>아직 목록에 없는 것 (오프라인으로 추가할 것)</h2>
+<div class="wrap"><table>
+<tr><th>물건</th><th>쓰는 곳</th><th>어디서</th></tr>
+<tr><td>나무 각재 20×20mm 약 50cm</td><td>측정 거치대 기둥·위팔</td><td>철물점 (다이소는 매장 확인)</td></tr>
+<tr><td>MDF 클립보드</td><td>거치대 바닥판</td><td>다이소 1,500원 (온라인 확인)</td></tr>
+<tr><td>C클램프 1~2개</td><td>거치대를 책상에 고정</td><td>철물점</td></tr>
+<tr><td>우드락 5T 2~3장, 우드락 본드</td><td>퍽, 레일, 헤드, 팔레트, 지게차</td><td>다이소·문구점</td></tr>
+<tr><td>얇은 양면테이프, 저온 글루건</td><td>니켈판 부착, 너트 고정</td><td>다이소</td></tr>
+<tr><td>톱, 송곳</td><td>각재 자르기, 나사못 밑구멍</td><td>다이소</td></tr>
+<tr><td>아이스크림 막대 (선택)</td><td>지게차 포크</td><td>다이소</td></tr>
+</table></div>
+<p class="sub" style="margin-top:8px">다이소 재고는 온라인으로 확인하지 못한 것이 많아서, 가기 전에 다이소몰 앱에서 매장 재고를 검색하세요.</p>
+</section>
+</main>
+</body>
+</html>

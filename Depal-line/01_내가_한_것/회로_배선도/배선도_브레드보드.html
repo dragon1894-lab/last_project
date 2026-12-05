@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전압 측정 배선도</title>
+<style>
+/* 레이아웃: 위에 브레드보드 그림, 아래에 꽂는 위치 표. 표 줄에 마우스를 올리면 해당 선만 강조 */
+:root{--bg:#f3f5f8;--card:#fff;--ink:#16202b;--muted:#5b6777;--rule:#d9dee6;--accent:#1b5fd1;--soft:#e7effc}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--soft:#1a2942;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--soft:#1a2942;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:0 16px}
+main{max-width:1120px;margin:0 auto;padding:20px 0 40px}
+h1{font-size:21px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 12px}
+.fig{background:#eceff3;border:1px solid var(--rule);border-radius:10px;overflow-x:auto}
+svg{display:block;width:100%;min-width:760px;height:auto}
+svg text{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.wire{transition:opacity .12s}
+svg.dim .wire{opacity:.12}
+svg.dim .wire.on{opacity:1}
+.tbl{overflow-x:auto;background:var(--card);border:1px solid var(--rule);border-radius:10px;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+th{color:var(--muted);font-size:12.5px;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr:focus{background:var(--soft);outline:none}
+.sw{display:inline-block;width:22px;height:6px;border-radius:3px;vertical-align:middle}
+code{font-family:ui-monospace,Consolas,monospace;font-size:13px;font-weight:700}
+.note{margin-top:12px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>전압 측정 회로 배선도</h1>
+<p class="sub">브레드보드 그림과 꽂는 위치를 같은 번호로 맞췄어요. 아래 표의 줄에 마우스를 올리거나 누르면 그 선만 진하게 보여요. 칸 표시는 <b>번호 + 글자</b>예요 (예: <code>5e</code> = 5번 줄, e칸).</p>
+<div class="fig"><svg id="b" viewBox="0 0 960 750" role="img" aria-label="브레드보드 배선도"></svg></div>
+<div class="tbl"><table>
+<thead><tr><th>#</th><th>선</th><th>부품</th><th>여기에</th><th>여기로</th></tr></thead>
+<tbody id="t"></tbody>
+</table></div>
+<p class="note">같은 번호 줄의 a~e는 안에서 서로 이어져 있고, f~j도 서로 이어져 있어요. a~e와 f~j는 끊겨 있어요. <b>핵심:</b> A0로 가는 10kΩ는 꼭 <b>1번 줄(3.3Ω 앞쪽)</b>에서 시작해요. 6번 줄(MOSFET D)에 물리면 부하 값이 0.03V처럼 나와요. 간단하게 줄인 배선이라 홀더 선과 접촉 저항이 내부저항에 조금 더해져요. 모든 건전지에 똑같이 더해지니 등급 비교에는 괜찮아요.</p>
+</main>
+<script>
+(function(){
+const NS='http://www.w3.org/2000/svg', svg=document.getElementById('b');
+const el=(n,a={},p=svg)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e;};
+const tx=(x,y,s,o={},p=svg)=>{const e=el('text',Object.assign({x,y,'font-size':11,fill:'#333'},o),p);e.textContent=s;return e;};
+const PX=22,X0=150,cx=c=>X0+(c-1)*PX;
+const RY={j:150,i:172,h:194,g:216,f:238,e:290,d:312,c:334,b:356,a:378,'U+':90,'U-':112,'L+':416,'L-':438};
+const H=(c,r)=>[cx(c),RY[r]];
+
+// 브레드보드
+el('rect',{x:122,y:66,width:712,height:396,rx:8,fill:'#f7f6f1',stroke:'#c9c6bb'});
+el('rect',{x:122,y:254,width:712,height:20,fill:'#e7e5dc'});
+[['U+','#d33'],['U-','#222'],['L+','#d33'],['L-','#222']].forEach(([r,c])=>{ el('line',{x1:135,x2:822,y1:RY[r]+(r[1]==='+'?-11:11),y2:RY[r]+(r[1]==='+'?-11:11),stroke:c,'stroke-width':1.5}); tx(128,RY[r]+4,r[1]==='+'?'+':'−',{'font-size':13,'font-weight':700,fill:c,'text-anchor':'middle'}); });
+for(let c=1;c<=30;c++){
+  ['U+','U-','L+','L-'].forEach(r=>el('rect',{x:cx(c)-3,y:RY[r]-3,width:6,height:6,rx:1,fill:'#55524a'}));
+  'jihgfedcba'.split('').forEach(r=>el('rect',{x:cx(c)-3,y:RY[r]-3,width:6,height:6,rx:1,fill:'#55524a'}));
+  if(c===1||c%5===0){tx(cx(c),134,c,{'text-anchor':'middle','font-size':10,fill:'#666'});tx(cx(c),400,c,{'text-anchor':'middle','font-size':10,fill:'#666'});}
+}
+'jihgfedcba'.split('').forEach(r=>{tx(136,RY[r]+4,r,{'text-anchor':'middle','font-size':10,fill:'#666'});tx(820,RY[r]+4,r,{'text-anchor':'middle','font-size':10,fill:'#666'});});
+
+// AA 홀더
+el('rect',{x:18,y:190,width:78,height:200,rx:6,fill:'#222'});
+el('rect',{x:34,y:206,width:46,height:168,rx:6,fill:'#f4f4f0'});
+el('rect',{x:48,y:200,width:18,height:8,fill:'#bbb'});
+tx(57,296,'AA',{'text-anchor':'middle','font-size':14,'font-weight':700,fill:'#333'});
+tx(57,226,'+',{'text-anchor':'middle','font-size':16,'font-weight':700,fill:'#c22'});
+tx(57,366,'−',{'text-anchor':'middle','font-size':16,'font-weight':700,fill:'#222'});
+tx(57,182,'AA 홀더',{'text-anchor':'middle','font-size':12,'font-weight':700});
+const BP=[78,214], BM=[78,366];
+
+// 아두이노 (전원·아날로그 핀이 위로 오게 놓음)
+const AX=252,AY=520;
+el('rect',{x:AX,y:AY,width:540,height:190,rx:8,fill:'#0f7f86',stroke:'#0a5c61'});
+el('rect',{x:AX-16,y:AY+120,width:40,height:50,rx:3,fill:'#b8bcc2'});
+tx(AX+270,AY+90,'아두이노 메가 2560',{'text-anchor':'middle','font-size':17,'font-weight':700,fill:'#fff'});
+tx(AX+270,AY+112,'USB로 전원',{'text-anchor':'middle','font-size':12,fill:'#d7f1f2'});
+const topPins=['RST','3V3','5V','GND','GND','VIN',null,'A0','A1','A2','A3','A4','A5'], P={};
+topPins.forEach((n,i)=>{ if(!n)return; const x=AX+40+i*24, y=AY+12; el('rect',{x:x-5,y:y-5,width:10,height:10,fill:'#111'}); tx(x,y+20,n,{'text-anchor':'middle','font-size':10,fill:'#fff'}); P[n+(n==='GND'?(P.GND?'2':''):'')]=[x,y]; });
+['D2','D3','D4','D5','D6','D7','D8','D9','D10','D11','D12','D13',null,'14','15','16','17','18','19','SDA 20','SCL 21'].forEach((n,i)=>{ if(!n)return; const x=AX+40+i*24, y=AY+178; const hot=n==='D9'||n==='SDA 20'||n==='SCL 21'; el('rect',{x:x-5,y:y-5,width:10,height:10,fill:hot?'#ffd24a':'#111'}); tx(x,y-12,n==='SDA 20'?'20':n==='SCL 21'?'21':n.replace('D',''),{'text-anchor':'middle','font-size':10,fill:'#fff'}); P[n]=[x,y]; });
+tx(AX+40+19.5*24,AY+150,'SDA  SCL',{'text-anchor':'middle','font-size':10,'font-weight':700,fill:'#ffd24a'});
+
+// 선 레이어 (부품 아래)
+const wires=[];
+function wire(id,pts,color,w=3){ const [a,...rest]=pts; let d=`M${a[0]} ${a[1]}`;
+  if(pts.length===2){const[b]=rest;const my=(a[1]+b[1])/2;d+=` C${a[0]} ${my} ${b[0]} ${my} ${b[0]} ${b[1]}`;}
+  else rest.forEach(q=>d+=` L${q[0]} ${q[1]}`);
+  const g=el('g',{class:'wire','data-id':id});
+  el('path',{d,fill:'none',stroke:color,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+  [pts[0],pts[pts.length-1]].forEach(q=>el('circle',{cx:q[0],cy:q[1],r:3,fill:color},g)); wires.push(g); return g; }
+const RED='#d8342b',BLK='#222',BLU='#1f6fe0',PUR='#7a3fc4',ORG='#ef8a17',YEL='#d8b400',GRN='#169a5a';
+wire('load+',[BP,H(1,'e')],RED,4);
+wire('load-',[BM,[110,420],H(1,'L-')],BLK,4);
+wire('a0',[H(4,'e'),H(22,'h')],BLU,2.5);
+wire('a1',[H(23,'i'),H(17,'h')],BLU,2.5);
+wire('s',[H(7,'c'),H(8,'L-')],BLK,3);
+wire('d9',[H(5,'e'),[214,300],[214,500],[232,724],[P.D9[0],724],P.D9],PUR,3);
+wire('railgnd',[H(12,'L-'),P.GND],BLK,3);
+wire('vdd',[H(16,'i'),[470,120],[850,120],[850,500],[P['5V'][0],500],P['5V']],RED,3);
+wire('agnd',[H(17,'i'),[495,110],[870,110],[870,490],[P.GND2[0],490],P.GND2],BLK,3);
+wire('scl',[H(18,'i'),[525,100],[890,100],[890,724],[P['SCL 21'][0],724],P['SCL 21']],YEL,3);
+wire('sda',[H(19,'i'),[545,90],[910,90],[910,734],[P['SDA 20'][0],734],P['SDA 20']],GRN,3);
+wire('addr',[H(20,'i'),H(17,'g')],BLK,2.5);
+
+// 저항
+function res(id,a,b,body,bands,w=12,len=44){ const g=el('g',{class:'wire','data-id':id});
+  el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'#8d8d8d','stroke-width':2.5},g);
+  const ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+  const r=el('g',{transform:`translate(${mx} ${my}) rotate(${ang})`},g);
+  el('rect',{x:-len/2,y:-w/2,width:len,height:w,rx:w/2,fill:body,stroke:'#7a6a4a'},r);
+  bands.forEach((c,i)=>el('rect',{x:-len/2+7+i*8,y:-w/2,width:4,height:w,fill:c},r));
+  [a,b].forEach(q=>el('circle',{cx:q[0],cy:q[1],r:2.5,fill:'#777'},g)); wires.push(g); }
+res('r33',H(1,'d'),H(6,'d'),'#d9c49a',['#f28a1f','#f28a1f','#c9a24a','#c9a24a'],14,70);
+res('rp',H(1,'b'),H(4,'b'),'#d9c49a',['#7a4a1c','#111','#f28a1f','#c9a24a'],11,36);
+res('pd',H(5,'c'),H(3,'L-'),'#d9c49a',['#7a4a1c','#111','#f28a1f','#c9a24a']);
+
+// IRLZ44N
+const mg=el('g',{class:'wire','data-id':'fet'});
+[5,6,7].forEach((c,i)=>{ el('rect',{x:cx(c)-1.5,y:RY.b,width:3,height:10,fill:'#ccc'},mg); el('circle',{cx:cx(c),cy:RY.b,r:2.5,fill:'#bbb'},mg); });
+el('rect',{x:cx(5)-11,y:RY.b+8,width:66,height:24,rx:2,fill:'#1d1f22'},mg);
+tx(cx(6),RY.b+24,'IRLZ44N',{'text-anchor':'middle','font-size':10,fill:'#eee'},mg);
+['G','D','S'].forEach((n,i)=>tx(cx(5+i),RY.b-6,n,{'text-anchor':'middle','font-size':11,'font-weight':700,fill:'#b12'},mg));
+wires.push(mg);
+
+// ADS1115 (핀은 f칸, 몸통은 아래쪽으로)
+const ag=el('g',{class:'wire','data-id':'ads'});
+el('rect',{x:cx(16)-12,y:RY.f+6,width:9*PX+24,height:108,rx:5,fill:'#3555a8',stroke:'#223a78'},ag);
+el('rect',{x:cx(20)-14,y:RY.f+48,width:56,height:30,fill:'#111'},ag);
+tx(cx(20)+14,RY.f+96,'ADS1115',{'text-anchor':'middle','font-size':14,'font-weight':700,fill:'#fff'},ag);
+['VDD','GND','SCL','SDA','ADDR','ALRT','A0','A1','A2','A3'].forEach((n,i)=>{ const x=cx(16+i); el('circle',{cx:x,cy:RY.f,r:3.5,fill:'#d7b23c'},ag); const t=tx(x,RY.f+(n==='ALRT'?33:22),n,{'text-anchor':'middle','font-size':9,fill:'#fff'},ag); });
+wires.push(ag);
+
+// 표
+const rows=[
+ ['load+',RED,'굵은 선','건전지 + (빨강)','홀더 + 단자','1e'],
+ ['r33','#d9c49a','3.3Ω 2W','부하 저항 (꼭 2W)','1d','6d (MOSFET D 줄)'],
+ ['fet','#1d1f22','IRLZ44N','글씨가 앞을 보게','G 5b · D 6b · S 7b',''],
+ ['s',BLK,'선','S → GND','7c','아래 − 레일 8번'],
+ ['pd','#d9c49a','10kΩ','풀다운','5c','아래 − 레일 3번'],
+ ['d9',PUR,'선','부하 신호','5e','메가 9번 (PWM 칸)'],
+ ['load-',BLK,'굵은 선','건전지 − (검정)','홀더 − 단자','아래 − 레일 1번'],
+ ['railgnd',BLK,'선','− 레일 → 아두이노 GND','아래 − 레일 12번','아두이노 GND'],
+ ['ads','#3555a8','ADS1115','핀을 f칸에 꽂음','VDD 16f … A3 25f',''],
+ ['vdd',RED,'선','ADS 전원','16i (VDD)','아두이노 5V'],
+ ['agnd',BLK,'선','ADS GND','17i (GND)','아두이노 GND (다른 핀)'],
+ ['scl',YEL,'선','I2C 클럭','18i (SCL)','메가 21번 (SCL)'],
+ ['sda',GRN,'선','I2C 데이터','19i (SDA)','메가 20번 (SDA)'],
+ ['addr',BLK,'선','주소 고정 (0x48)','20i (ADDR)','17g (ADS GND 줄)'],
+ ['rp','#d9c49a','10kΩ','A0 보호. 3.3Ω 앞쪽(1번 줄)에서 시작','1b','4b'],
+ ['a0',BLU,'선','건전지 전압 → A0','4e','22h (A0)'],
+ ['a1',BLU,'선','A1을 GND에 연결','23i (A1)','17h (ADS GND 줄)'],
+];
+const tb=document.getElementById('t');
+function focus(id){ svg.classList.toggle('dim',!!id); wires.forEach(w=>w.classList.toggle('on',w.dataset.id===id)); }
+rows.forEach((r,i)=>{ const tr=document.createElement('tr'); tr.tabIndex=0;
+  tr.innerHTML=`<td>${i+1}</td><td><span class="sw" style="background:${r[1]}"></span></td><td>${r[2]} · ${r[3]}</td><td><code>${r[4]}</code></td><td><code>${r[5]}</code></td>`;
+  tr.onmouseenter=()=>focus(r[0]); tr.onmouseleave=()=>focus(null); tr.onfocus=()=>focus(r[0]); tr.onblur=()=>focus(null); tb.appendChild(tr); });
+})();
+</script>
+</body>
+</html>

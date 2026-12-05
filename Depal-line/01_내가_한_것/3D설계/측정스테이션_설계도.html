@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>측정 스테이션 설계도</title>
+<style>
+/* 레이아웃: 위에 입력값, 가운데 도면(정면·헤드·퍽), 아래 3D와 치수표 */
+:root{--bg:#f3f5f8;--card:#fff;--ink:#16202b;--muted:#5b6777;--rule:#d9dee6;--accent:#1b5fd1;--dim:#c2410c;--warn:#a86a12;--line:#2b3442;--fill1:#e8e4da;--fill2:#c9d3df;--fill3:#9aa6b4;--bat:#2c4a8a;--scene:#e4e9f0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--dim:#f08a4b;--warn:#e2a64a;--line:#c9d1db;--fill1:#3b3a35;--fill2:#344150;--fill3:#4b5868;--bat:#4f73c4;--scene:#1b222c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151b;--card:#19202a;--ink:#e6eaf0;--muted:#9ba6b5;--rule:#2c3541;--accent:#74a6ff;--dim:#f08a4b;--warn:#e2a64a;--line:#c9d1db;--fill1:#3b3a35;--fill2:#344150;--fill3:#4b5868;--bat:#4f73c4;--scene:#1b222c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:0 16px}
+main{max-width:1200px;margin:0 auto;padding:24px 0 48px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:24px 0 8px}
+.sub{color:var(--muted);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.inputs label{display:flex;flex-direction:column;font-size:13px;gap:4px}
+.inputs input{padding:6px 8px;border:1px solid var(--rule);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+.inputs input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.warn{color:var(--warn);font-weight:700}
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
+.grid2>*{min-width:0}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.svgwrap{overflow-x:auto}
+svg.dwg{display:block;width:100%;height:auto;min-width:520px}
+svg.dwg text{font-family:inherit}
+#view{position:relative;height:520px;border-radius:10px;overflow:hidden;border:1px solid var(--rule)}
+#view canvas{display:block}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+button{padding:6px 10px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:700;cursor:pointer;font-family:inherit}
+button.on{background:var(--accent);color:#fff}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border-bottom:1px solid var(--rule);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-size:12.5px;white-space:nowrap}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sec td{background:var(--bg);font-weight:700}
+.legend{font-size:12.5px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>전압 측정 스테이션 설계도</h1>
+<p class="sub">컨베이어, 사각 퍽, AA 건전지, 실린더(LA-T8 15mm), 알루미늄 파이프(20×20), 포맥스 헤드를 한 기준으로 맞춘 도면입니다. 아래 값을 실측값으로 바꾸면 도면, 3D, 치수표가 같이 바뀝니다. 단위 mm</p>
+
+<div class="card">
+  <div class="inputs">
+    <label>벨트 폭 (실측) <input id="i-bw" type="number" value="60" min="40" max="200"></label>
+    <label>책상 → 벨트 윗면 높이 (실측) <input id="i-bh" type="number" value="70" min="20" max="300"></label>
+    <label>컨베이어 프레임 바깥 → 벨트 가장자리 (실측) <input id="i-fw" type="number" value="5" min="0" max="50"></label>
+    <label>파이프 한 변 <input id="i-pipe" type="number" value="20" min="15" max="25"></label>
+  </div>
+  <p class="legend"><span class="warn">벨트 폭·높이·프레임 두께는 아직 실측 전이라 임시값</span>입니다. 컨베이어를 재서 넣어 주세요. 나머지(건전지, 퍽, 실린더, 헤드)는 정해진 값입니다.</p>
+</div>
+
+<h2>1. 정면도 (벨트 진행 방향에서 본 모습)</h2>
+<div class="card svgwrap"><svg id="front" class="dwg" viewBox="0 0 900 640" role="img" aria-label="측정 스테이션 정면도"></svg></div>
+
+<div class="grid2">
+  <div>
+    <h2>2. 헤드 상세도</h2>
+    <div class="card svgwrap"><svg id="head" class="dwg" viewBox="0 0 640 460" role="img" aria-label="헤드 상세도"></svg></div>
+  </div>
+  <div>
+    <h2>3. 사각 퍽 상세도</h2>
+    <div class="card svgwrap"><svg id="puck" class="dwg" viewBox="0 0 520 460" role="img" aria-label="사각 퍽 상세도"></svg></div>
+  </div>
+</div>
+
+<h2>4. 3D 완성 모습</h2>
+<div class="btns">
+  <button id="b-play" class="on">자동 (내림 ↔ 올림)</button><button id="b-down">내림 (측정)</button><button id="b-up">올림 (퍽 통과)</button>
+  <button id="v-iso">비스듬히</button><button id="v-front">정면</button><button id="v-side">옆</button>
+</div>
+<div id="view"></div>
+
+<h2>5. 치수표 (자를 조각과 위치)</h2>
+<div class="card tblwrap"><table id="tbl"></table></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------- 고정 치수 ----------
+const F = {
+  BAT_D: 14.5, BAT_L: 50.5, NEG_D: 8,
+  PUCK: 40, PUCK_H: 25, HOLE_D: 15.5, HOLE_BOT: 5, PLATE_D: 13, CH: 3,
+  PAD_Y0: 10.5, PAD_Y1: 18.5,                 // 퍽 옆면 니켈판 (폭 8)
+  RAIL_T: 5, RAIL_GAP: 1, RAIL_Y0: 3, RAIL_Y1: 25,
+  PIN_TIP: 3, PIN_GAP: 3, COMP: .6,
+  HOLDER_T: 3, BODY_H: 30, BODY_W: 20, EAR_T: 3, EAR_H: 18, EAR_GAP: 9, SLOT_W: 4, SLOT_L: 8,
+  STROKE: 15, OVER: 3, HOLE_C0: 54.5, ACT_W: 20, ACT_D: 16.7, HOUSING: 37.4, TUBE_W: 14,
+  E_T: 5, E_W: 30
+};
+F.BAT_TOP = F.HOLE_BOT + F.BAT_L;                          // 55.5
+F.EAR_TOP = F.HOLDER_T + F.BODY_H + F.EAR_H;               // 51
+F.SLOT_TOP = F.EAR_TOP - 3; F.SLOT_BOT = F.SLOT_TOP - F.SLOT_L;
+F.PIN_HANG = F.SLOT_TOP - 2;                               // 헤드 바닥 → 볼트 중심 (매달렸을 때)
+F.LIFT = F.STROKE - F.OVER;                                // 12
+
+function calc(){
+  const P = Object.assign({}, F);
+  P.BW = +$('i-bw').value || 60; P.BH = +$('i-bh').value || 70; P.FW = +$('i-fw').value || 5; P.PIPE = +$('i-pipe').value || 20;
+  P.HEAD_DOWN = P.BAT_TOP + P.PIN_TIP - P.COMP;             // 측정할 때 헤드 바닥 높이
+  P.HEAD_UP = P.HEAD_DOWN + P.LIFT + P.COMP;
+  P.PIN_DOWN = P.BAT_TOP + P.PIN_TIP + P.PIN_HANG - P.OVER;
+  P.PIN_UP = P.PIN_DOWN + P.STROKE;
+  P.REAR = P.PIN_UP + P.HOLE_C0 + P.STROKE;                 // 실린더 뒤 구멍 높이
+  P.ACT_TOP = P.REAR + 4;
+  P.HOUSING_BOT = P.ACT_TOP - 4 - P.HOUSING;
+  P.ARM_Y0 = P.ACT_TOP + 2; P.ARM_Y1 = P.ARM_Y0 + P.PIPE;  // 위팔 (가로 파이프)
+  P.RAIL_Z = P.PUCK / 2 + P.RAIL_GAP + P.RAIL_T / 2;        // 레일 중심
+  P.FRAME_Z = P.BW / 2 + P.FW;                              // 프레임 바깥면
+  P.COL_Z1 = -(P.FRAME_Z + 8); P.COL_Z0 = P.COL_Z1 - P.PIPE; // 기둥 (프레임에서 8 띄움)
+  P.COL_ZC = (P.COL_Z0 + P.COL_Z1) / 2;
+  P.COL_LEN = P.ARM_Y0 + P.BH - 5;                          // 바닥판(5T) 위 → 위팔 밑
+  P.ARM_Z1 = 15; P.ARM_LEN = P.ARM_Z1 - P.COL_Z0;           // 기둥 바깥면부터 실린더 너머 15까지
+  P.E_Z = -(P.ACT_D / 2 + P.E_T / 2);
+  P.E_Y1 = P.ARM_Y0; P.E_Y0 = P.HOUSING_BOT - 4;
+  P.TAB_LEN = (P.COL_Z1 + 2) * -1 - P.BODY_W / 2;           // 헤드 뒷면 → 기둥 홈 안 2mm
+  P.GROOVE = 6.5;
+  P.BASE_W = 70; P.BASE_D = P.PIPE + 50;
+  P.WIRE = Math.round((P.PIN_UP - P.PIN_DOWN) + 60);
+  return P;
+}
+
+// ---------- SVG 도우미 ----------
+function svgDim(x1, y1, x2, y2, txt, side, col){
+  // 치수선: 두 점 사이, side 만큼 띄움
+  const vert = Math.abs(x1 - x2) < 1e-6;
+  let s = '';
+  if (vert){
+    const x = x1 + side;
+    s += `<line x1="${x1}" y1="${y1}" x2="${x + Math.sign(side) * 4}" y2="${y1}" stroke="${col}" stroke-width=".8"/>`;
+    s += `<line x1="${x2}" y1="${y2}" x2="${x + Math.sign(side) * 4}" y2="${y2}" stroke="${col}" stroke-width=".8"/>`;
+    s += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${col}" stroke-width="1.1" marker-start="url(#ar)" marker-end="url(#ar)"/>`;
+    s += `<text x="${x + Math.sign(side) * 6}" y="${(y1 + y2) / 2 + 4}" font-size="12.5" fill="${col}" text-anchor="${side > 0 ? 'start' : 'end'}" font-weight="700">${txt}</text>`;
+  } else {
+    const y = y1 + side;
+    s += `<line x1="${x1}" y1="${y1}" x2="${x1}" y2="${y + Math.sign(side) * 4}" stroke="${col}" stroke-width=".8"/>`;
+    s += `<line x1="${x2}" y1="${y2}" x2="${x2}" y2="${y + Math.sign(side) * 4}" stroke="${col}" stroke-width=".8"/>`;
+    s += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${col}" stroke-width="1.1" marker-start="url(#ar)" marker-end="url(#ar)"/>`;
+    s += `<text x="${(x1 + x2) / 2}" y="${y + (side > 0 ? 15 : -5)}" font-size="12.5" fill="${col}" text-anchor="middle" font-weight="700">${txt}</text>`;
+  }
+  return s;
+}
+const defs = col => `<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="${col}"/></marker></defs>`;
+const f1 = n => (Math.round(n * 10) / 10).toString();
+
+function drawFront(P){
+  const C = {line:css('--line'), dim:css('--dim'), f1:css('--fill1'), f2:css('--fill2'), f3:css('--fill3'), bat:css('--bat'), ink:css('--ink'), muted:css('--muted')};
+  const zMin = P.COL_Z0 - 60, zMax = P.ARM_Z1 + 150, yMin = -P.BH - 15, yMax = P.ARM_Y1 + 25;
+  const W = 900, H = 640, pad = 20;
+  const s = Math.min((W - 2 * pad) / (zMax - zMin), (H - 2 * pad) / (yMax - yMin));
+  const X = z => pad + (z - zMin) * s, Y = y => H - pad - (y - yMin) * s;
+  const R = (z0, y0, z1, y1, fill, extra='') => `<rect x="${X(Math.min(z0, z1))}" y="${Y(Math.max(y0, y1))}" width="${Math.abs(z1 - z0) * s}" height="${Math.abs(y1 - y0) * s}" fill="${fill}" stroke="${C.line}" stroke-width="1" ${extra}/>`;
+  const T = (z, y, t, a='start', col=C.ink, size=12) => `<text x="${X(z)}" y="${Y(y)}" font-size="${size}" fill="${col}" text-anchor="${a}">${t}</text>`;
+  let g = defs(C.dim);
+  g += `<line x1="${X(zMin)}" y1="${Y(-P.BH)}" x2="${X(zMax)}" y2="${Y(-P.BH)}" stroke="${C.line}" stroke-width="2"/>`;
+  g += T(zMin + 4, -P.BH - 10, '책상', 'start', C.muted);
+  g += R(-P.FRAME_Z, -P.BH, P.FRAME_Z, -2, C.f3);                                   // 컨베이어 프레임
+  g += R(-P.BW / 2, -2, P.BW / 2, 0, C.line);                                       // 벨트
+  g += T(P.FRAME_Z + 4, -P.BH / 2, '컨베이어', 'start', C.muted);
+  for (const sgn of [-1, 1]){
+    g += R(sgn * (P.RAIL_Z - P.RAIL_T / 2), P.RAIL_Y0, sgn * (P.RAIL_Z + P.RAIL_T / 2), P.RAIL_Y1, C.f1);   // 레일
+    const zz = sgn * (P.PUCK / 2 + .3);
+    g += `<path d="M${X(sgn * (P.RAIL_Z - P.RAIL_T / 2))} ${Y(P.PAD_Y0 - 2)} Q ${X(zz)} ${Y(14.5)} ${X(sgn * (P.RAIL_Z - P.RAIL_T / 2))} ${Y(P.PAD_Y1 + 2)}" fill="none" stroke="${C.dim}" stroke-width="1.6"/>`;
+  }
+  g += R(-P.PUCK / 2, 0, P.PUCK / 2, P.PUCK_H, C.f1);                                // 퍽
+  g += R(-P.BAT_D / 2, P.HOLE_BOT, P.BAT_D / 2, P.BAT_TOP, C.bat);                   // 건전지
+  const hb = P.HEAD_UP;                                                               // 올린 상태로 그림
+  g += R(-P.BODY_W / 2, hb, P.BODY_W / 2, hb + P.HOLDER_T, C.f2);
+  g += R(-P.BODY_W / 2, hb + P.HOLDER_T, P.BODY_W / 2, hb + P.HOLDER_T + P.BODY_H, C.f1);
+  for (const sgn of [-1, 1]) g += R(sgn * P.EAR_GAP / 2, hb + P.HOLDER_T + P.BODY_H, sgn * (P.EAR_GAP / 2 + P.EAR_T), hb + P.EAR_TOP, C.f1);
+  for (const sgn of [-1, 1]) g += `<line x1="${X(sgn * P.PIN_GAP / 2)}" y1="${Y(hb)}" x2="${X(sgn * P.PIN_GAP / 2)}" y2="${Y(hb - P.PIN_TIP)}" stroke="${C.dim}" stroke-width="2"/>`;
+  g += R(-P.BODY_W / 2, hb + P.HOLDER_T + 10, -(-P.COL_Z1 - 2), hb + P.HOLDER_T + 25, C.f1);   // 뒤 돌기
+  const pinY = P.PIN_UP;
+  g += R(-4.5, pinY - 4.6, 4.5, pinY + 4.7, C.line);                                // 로드 끝
+  g += `<circle cx="${X(0)}" cy="${Y(pinY)}" r="${2 * s}" fill="${C.f3}"/>`;
+  g += R(-1.5, pinY + 4.7, 1.5, P.HOUSING_BOT - 6, C.f3);                           // 로드
+  g += R(-P.TUBE_W / 2, P.HOUSING_BOT - 6 - 16, P.TUBE_W / 2, P.HOUSING_BOT, C.f2);
+  g += R(-P.ACT_W / 2, P.HOUSING_BOT, P.ACT_W / 2, P.ACT_TOP - 4, C.f2);            // 실린더 몸통
+  g += `<circle cx="${X(0)}" cy="${Y(P.REAR)}" r="${2 * s}" fill="${C.f3}" stroke="${C.line}"/>`;
+  g += R(P.E_Z - P.E_T / 2, P.E_Y0, P.E_Z + P.E_T / 2, P.E_Y1, C.f1);               // E 받침판
+  g += R(P.COL_Z0, P.ARM_Y0, P.ARM_Z1, P.ARM_Y1, C.f3);                             // 위팔
+  g += R(P.COL_Z0 - 4, P.ARM_Y0 - 12, P.COL_Z1 + 4, P.ARM_Y1 + 4, C.f1, 'opacity=".85"');   // 모서리 소켓
+  g += R(P.COL_Z0, -P.BH + 5, P.COL_Z1, P.ARM_Y0, C.f3);                            // 기둥
+  g += R(P.COL_Z0 - 25, -P.BH, P.COL_Z1 + 25, -P.BH + 5, C.f1);                     // 바닥판
+  g += R(P.COL_Z1, hb - 10, P.COL_Z1 + 3, hb + 55, C.f1);                           // 홈 막대
+  // 이름
+  g += T(P.ARM_Z1 + 18, P.ARM_Y0 + 6, '위팔 (파이프 20×20)');
+  g += T(P.ACT_W / 2 + 6, (P.HOUSING_BOT + P.ACT_TOP) / 2, '실린더 LA-T8 (15mm)');
+  g += T(P.BODY_W / 2 + 6, hb + 20, '헤드 (포맥스)');
+  g += T(P.BAT_D / 2 + 26, 40, 'AA (− 위)');
+  g += T(P.PUCK / 2 + 14, 4, '퍽 40×40×25');
+  g += T(P.COL_Z0 - 4, P.ARM_Y1 + 12, '모서리 소켓 (포맥스)', 'end');
+  g += T(P.COL_Z0 - 6, 90, '기둥 (파이프)', 'end');
+  g += T(P.COL_Z1 + 6, hb + 62, '홈 막대', 'start', C.muted, 11);
+  g += T(P.RAIL_Z + P.RAIL_T / 2 + 2, P.RAIL_Y1 + 6, '레일 + 판스프링', 'start', C.muted, 11);
+  // 치수
+  const xr = P.ARM_Z1 + 95;
+  g += dimV(xr, 0, P.BAT_TOP, f1(P.BAT_TOP), 10);
+  g += dimV(xr + 34, 0, hb, f1(hb), 10);
+  g += dimV(xr + 68, 0, P.REAR, f1(P.REAR), 10);
+  g += dimV(xr, P.BAT_TOP, hb - P.PIN_TIP, `틈 ${f1(hb - P.PIN_TIP - P.BAT_TOP)}`, -40);
+  g += dimV(P.COL_Z0 - 50, -P.BH + 5, P.ARM_Y0, `기둥 ${f1(P.COL_LEN)}`, 0);
+  g += dimV(P.COL_Z0 - 50 - 40, -P.BH, 0, `벨트 높이 ${f1(P.BH)}`, 0);
+  g += dimH(P.COL_Z0, P.ARM_Z1, P.ARM_Y1, `위팔 ${f1(P.ARM_LEN)}`, 22);
+  g += dimH(-P.BW / 2, P.BW / 2, -P.BH, `벨트 폭 ${f1(P.BW)}`, -18);
+  g += dimH(P.COL_Z1, 0, -P.BH + 30, `기둥 → 벨트 가운데 ${f1(-P.COL_Z1)}`, 0);
+  g += `<text x="${X(xr - 4)}" y="${Y(-8)}" font-size="11" fill="${C.muted}">높이 기준 = 벨트 윗면 0</text>`;
+  $('front').innerHTML = g;
+  function dimV(z, ya, yb, txt, off){ return svgDim(X(z), Y(ya), X(z), Y(yb), txt, off || 10, C.dim); }
+  function dimH(za, zb, y, txt, off){ return svgDim(X(za), Y(y), X(zb), Y(y), txt, -(off || 0) || 0.0001, C.dim); }
+}
+
+function drawHead(P){
+  const C = {line:css('--line'), dim:css('--dim'), f1:css('--fill1'), f2:css('--fill2'), f3:css('--fill3'), ink:css('--ink'), muted:css('--muted')};
+  const s = 5.2, ox = 130, oy = 380;                   // 정면 (z 가로)
+  const X = z => ox + z * s, Y = y => oy - y * s;
+  const R = (z0, y0, z1, y1, fill) => `<rect x="${X(Math.min(z0, z1))}" y="${Y(Math.max(y0, y1))}" width="${Math.abs(z1 - z0) * s}" height="${Math.abs(y1 - y0) * s}" fill="${fill}" stroke="${C.line}"/>`;
+  let g = defs(C.dim);
+  g += R(-10, 0, 10, P.HOLDER_T, C.f2);
+  g += R(-10, P.HOLDER_T, 10, P.HOLDER_T + P.BODY_H, C.f1);
+  for (let i = 1; i < 6; i++) g += `<line x1="${X(-10)}" y1="${Y(P.HOLDER_T + i * 5)}" x2="${X(10)}" y2="${Y(P.HOLDER_T + i * 5)}" stroke="${C.muted}" stroke-dasharray="3 3" stroke-width=".7"/>`;
+  for (const sg of [-1, 1]){
+    g += R(sg * P.EAR_GAP / 2, P.HOLDER_T + P.BODY_H, sg * (P.EAR_GAP / 2 + P.EAR_T), P.EAR_TOP, C.f1);
+    g += `<line x1="${X(sg * P.PIN_GAP / 2)}" y1="${Y(0)}" x2="${X(sg * P.PIN_GAP / 2)}" y2="${Y(-P.PIN_TIP)}" stroke="${C.dim}" stroke-width="3"/>`;
+  }
+  g += `<line x1="${X(0)}" y1="${Y(P.HOLDER_T)}" x2="${X(0)}" y2="${Y(P.HOLDER_T + P.BODY_H)}" stroke="${C.muted}" stroke-width="2" stroke-dasharray="2 2"/>`;
+  g += `<text x="${X(0) + 4}" y="${Y(P.HOLDER_T + 22)}" font-size="11" fill="${C.muted}">전선 구멍</text>`;
+  g += svgDim(X(-10), Y(0), X(10), Y(0), '20', 40, C.dim);
+  g += svgDim(X(10), Y(0), X(10), Y(P.HOLDER_T), '3 (홀더 3T)', 26, C.dim);
+  g += svgDim(X(10), Y(P.HOLDER_T), X(10), Y(P.HOLDER_T + P.BODY_H), '30 (5T × 6장)', 26, C.dim);
+  g += svgDim(X(10), Y(P.HOLDER_T + P.BODY_H), X(10), Y(P.EAR_TOP), '18 (귀 3T)', 26, C.dim);
+  g += svgDim(X(-P.EAR_GAP / 2), Y(P.EAR_TOP), X(P.EAR_GAP / 2), Y(P.EAR_TOP), `틈 ${P.EAR_GAP}`, -22, C.dim);
+  g += svgDim(X(-P.PIN_GAP / 2), Y(-P.PIN_TIP), X(P.PIN_GAP / 2), Y(-P.PIN_TIP), `핀 간격 ${P.PIN_GAP}`, 20, C.dim);
+  g += svgDim(X(-10), Y(0), X(-10), Y(-P.PIN_TIP), `핀 ${P.PIN_TIP}`, -26, C.dim);
+  g += `<text x="${X(-10)}" y="24" font-size="13" fill="${C.ink}" font-weight="700">정면</text>`;
+  // 옆면 (귀 긴 구멍 + 뒤 돌기)
+  const ox2 = 420, X2 = x => ox2 + x * s * .78, s2 = s * .78, Y2 = y => oy - y * s2;
+  const R2 = (x0, y0, x1, y1, fill) => `<rect x="${X2(Math.min(x0, x1))}" y="${Y2(Math.max(y0, y1))}" width="${Math.abs(x1 - x0) * s2}" height="${Math.abs(y1 - y0) * s2}" fill="${fill}" stroke="${C.line}"/>`;
+  g += R2(-10, 0, 10, P.HOLDER_T, C.f2) + R2(-10, P.HOLDER_T, 10, P.HOLDER_T + P.BODY_H, C.f1);
+  g += R2(-7, P.HOLDER_T + P.BODY_H, 7, P.EAR_TOP, C.f1);
+  g += `<rect x="${X2(-P.SLOT_W / 2)}" y="${Y2(P.SLOT_TOP)}" width="${P.SLOT_W * s2}" height="${P.SLOT_L * s2}" rx="${2 * s2}" fill="${css('--card')}" stroke="${C.line}"/>`;
+  g += R2(-10 - 14, P.HOLDER_T + 10, -10, P.HOLDER_T + 25, C.f1);
+  g += `<text x="${X2(-24)}" y="${Y2(P.HOLDER_T + 27)}" font-size="11" fill="${C.muted}">뒤 돌기 → (${f1(P.TAB_LEN)})</text>`;
+  g += svgDim(X2(7), Y2(P.SLOT_BOT), X2(7), Y2(P.SLOT_TOP), `긴 구멍 ${P.SLOT_W}×${P.SLOT_L}`, 18, C.dim);
+  g += svgDim(X2(-7), Y2(P.HOLDER_T + P.BODY_H), X2(7), Y2(P.HOLDER_T + P.BODY_H), '귀 14', 36, C.dim);
+  g += `<text x="${X2(-10)}" y="24" font-size="13" fill="${C.ink}" font-weight="700">옆면 (귀)</text>`;
+  g += `<text x="${X(-10)}" y="${oy + 62}" font-size="12" fill="${C.muted}">무게추: 양옆에 M6×40 볼트 2개씩 + M6 너트로 전체 약 60g</text>`;
+  $('head').innerHTML = g;
+}
+
+function drawPuck(P){
+  const C = {line:css('--line'), dim:css('--dim'), f1:css('--fill1'), f2:css('--fill2'), bat:css('--bat'), ink:css('--ink'), muted:css('--muted'), ni:'#b8bec6'};
+  const s = 5, oy = 330;
+  let g = defs(C.dim);
+  // 위에서 본 모습
+  const ox = 120, X = x => ox + x * s, Yt = z => 170 + z * s;
+  const h = P.PUCK / 2, c = P.CH;
+  g += `<path d="M${X(-h + c)} ${Yt(-h)} L${X(h - c)} ${Yt(-h)} L${X(h)} ${Yt(-h + c)} L${X(h)} ${Yt(h - c)} L${X(h - c)} ${Yt(h)} L${X(-h + c)} ${Yt(h)} L${X(-h)} ${Yt(h - c)} L${X(-h)} ${Yt(-h + c)} Z" fill="${C.f1}" stroke="${C.line}"/>`;
+  g += `<circle cx="${X(0)}" cy="${Yt(0)}" r="${P.HOLE_D / 2 * s}" fill="${C.bat}" stroke="${C.line}"/>`;
+  for (const sg of [-1, 1]) g += `<rect x="${X(-5)}" y="${Yt(sg * h) - (sg > 0 ? 0 : 3)}" width="${10 * s}" height="3" fill="${C.ni}" stroke="${C.line}"/>`;
+  g += svgDim(X(-h), Yt(-h), X(h), Yt(-h), '40', -16, C.dim);
+  g += svgDim(X(h), Yt(-h), X(h), Yt(h), '40', 16, C.dim);
+  g += `<text x="${X(0)}" y="${Yt(0) + 4}" font-size="11" fill="#fff" text-anchor="middle">Ø15.5</text>`;
+  g += `<text x="${X(-h)}" y="40" font-size="13" fill="${C.ink}" font-weight="700">위</text>`;
+  g += `<text x="${X(-h)}" y="${Yt(h) + 30}" font-size="11" fill="${C.muted}">회색 = 니켈 접점판 (레일 쪽 두 면)</text>`;
+  // 옆 단면
+  const ox2 = 380, X2 = x => ox2 + x * s * .9, s2 = s * .9, Y2 = y => oy - y * s2;
+  g += `<rect x="${X2(-h)}" y="${Y2(P.PUCK_H)}" width="${P.PUCK * s2}" height="${P.PUCK_H * s2}" fill="${C.f1}" stroke="${C.line}"/>`;
+  g += `<rect x="${X2(-P.HOLE_D / 2)}" y="${Y2(P.PUCK_H)}" width="${P.HOLE_D * s2}" height="${(P.PUCK_H - P.HOLE_BOT) * s2}" fill="${css('--card')}" stroke="${C.line}"/>`;
+  g += `<rect x="${X2(-P.BAT_D / 2)}" y="${Y2(P.BAT_TOP)}" width="${P.BAT_D * s2}" height="${P.BAT_L * s2}" fill="${C.bat}" opacity=".85"/>`;
+  g += `<rect x="${X2(-P.PLATE_D / 2)}" y="${Y2(P.HOLE_BOT)}" width="${P.PLATE_D * s2}" height="3" fill="${C.ni}"/>`;
+  for (const sg of [-1, 1]) g += `<rect x="${X2(sg * h) - (sg > 0 ? 0 : 3)}" y="${Y2(P.PAD_Y1)}" width="3" height="${(P.PAD_Y1 - P.PAD_Y0) * s2}" fill="${C.ni}" stroke="${C.line}"/>`;
+  g += `<path d="M${X2(0)} ${Y2(P.HOLE_BOT - 1.5)} L${X2(-h + 4)} ${Y2(P.HOLE_BOT - 1.5)} L${X2(-h + 4)} ${Y2(14.5)} L${X2(-h)} ${Y2(14.5)}" fill="none" stroke="#d32f2f" stroke-width="1.6"/>`;
+  g += svgDim(X2(h), Y2(0), X2(h), Y2(P.PUCK_H), '25', 16, C.dim);
+  g += svgDim(X2(h), Y2(P.PUCK_H), X2(h), Y2(P.BAT_TOP), '30.5', 16, C.dim);
+  g += svgDim(X2(-h), Y2(P.PAD_Y0), X2(-h), Y2(P.PAD_Y1), '판 10.5~18.5', -16, C.dim);
+  g += svgDim(X2(-h), Y2(0), X2(-h), Y2(P.HOLE_BOT), '5', -46, C.dim);
+  g += `<text x="${X2(-h)}" y="40" font-size="13" fill="${C.ink}" font-weight="700">옆 단면</text>`;
+  g += `<text x="${X2(-h)}" y="${oy + 40}" font-size="11" fill="${C.muted}">빨간 선 = 바닥판 → 옆면 판 전선 (5T × 5장, 맨 아래 장은 구멍 없음)</text>`;
+  $('puck').innerHTML = g;
+}
+
+function table(P){
+  const rows = [
+    ['sec', '기준 높이 (벨트 윗면 = 0)'],
+    ['건전지 − 극 윗면', f1(P.BAT_TOP), 'AA 50.5 + 퍽 바닥 5'],
+    ['헤드 바닥 (측정 / 올림)', `${f1(P.HEAD_DOWN)} / ${f1(P.HEAD_UP)}`, '포고핀 끝이 건전지 위 12 띄움'],
+    ['실린더 뒤 구멍 중심', f1(P.REAR), '줄었을 때 구멍 간격 69.5 (15 + 54.5)'],
+    ['위팔 밑면 / 윗면', `${f1(P.ARM_Y0)} / ${f1(P.ARM_Y1)}`, ''],
+    ['sec', '알루미늄 파이프 (20×20, 주문 길이)'],
+    ['기둥', f1(P.COL_LEN), `주문은 ${Math.ceil((P.COL_LEN + 15) / 10) * 10} (소켓으로 높이 조절)`],
+    ['위팔', f1(P.ARM_LEN), `주문은 ${Math.max(100, Math.ceil((P.ARM_LEN + 15) / 10) * 10)}`],
+    ['기둥 위치 (벨트 가운데에서)', f1(-P.COL_ZC), '프레임 바깥에서 8 띄움'],
+    ['sec', '포맥스 조각'],
+    ['헤드 몸통 (5T)', '20 × 20 × 6장', '겹치면 30'],
+    ['포고핀 홀더판 (3T)', '20 × 20 × 1장', '구멍 2개, 간격 3'],
+    ['귀 (3T)', '14 × 18 × 2장', `긴 구멍 ${P.SLOT_W}×${P.SLOT_L}, 사이 틈 ${P.EAR_GAP}`],
+    ['뒤 돌기 (5T)', `${f1(P.TAB_LEN)} × 15 × 5`, '기둥 앞 홈(깊이 5) 안으로 3 들어감'],
+    ['기둥 홈 막대 (3T)', '5 × 70 × 2개', `간격 ${P.GROOVE}`],
+    ['실린더 받침판 E (5T)', `${P.E_W} × ${f1(P.E_Y1 - P.E_Y0)}`, '위팔 소켓에 붙임'],
+    ['모서리 소켓 (5T)', `${P.PIPE + 10} × ${P.PIPE + 10} × 3장`, `가운데 ${P.PIPE + .5}각 구멍`],
+    ['바닥판 (5T 3장 또는 MDF)', `${P.BASE_W} × ${P.BASE_D}`, '꺾쇠 2 + 삼각 보강판'],
+    ['사각 퍽 (5T)', '40 × 40 × 5장', '위 4장에 Ø15.5 구멍, 모서리 3 깎음'],
+    ['가이드 레일 (5T)', `${P.RAIL_T} × ${P.RAIL_Y1 - P.RAIL_Y0} × 원하는 길이`, `중심이 벨트 가운데에서 ±${f1(P.RAIL_Z)} (퍽과 틈 1)`],
+    ['sec', '기타'],
+    ['판스프링 (니켈 0.15T × 8)', '길이 30 × 2개', '가운데 2~3 볼록, 높이 10.5~18.5'],
+    ['퍽 옆면 니켈판', '10 × 8 × 2장', '레일 쪽 두 면'],
+    ['포고핀 전선 (AWG26)', `약 ${P.WIRE + Math.round(P.COL_LEN)} × 2`, '헤드 → 위팔 → 기둥 속 → 기판'],
+    ['M4 볼트', 'M4×20 1개 + 너트 2', '로드 끝 ↔ 귀 (헐렁하게)'],
+    ['M4 볼트', 'M4×25 1개', '실린더 뒤 구멍 ↔ 받침판'],
+    ['무게추', 'M6×40 볼트 4 + M6 너트', '헤드 전체 약 60g'],
+  ];
+  $('tbl').innerHTML = '<tr><th>항목</th><th>치수</th><th>설명</th></tr>' + rows.map(r => r[0] === 'sec' ? `<tr class="sec"><td colspan="3">${r[1]}</td></tr>` : `<tr><td>${r[0]}</td><td class="num">${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+}
+
+// ---------- 3D ----------
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(css('--scene') || '#e4e9f0');
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8090a0, .85));
+const dl = new THREE.DirectionalLight(0xffffff, .7); dl.position.set(250, 400, 300); scene.add(dl);
+const dl2 = new THREE.DirectionalLight(0xffffff, .3); dl2.position.set(-300, 150, -200); scene.add(dl2);
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.55, metalness:.05}, o));
+const mFx = M(0xf2f0ea), mAl = M(0xc7ccd3, {metalness:.7, roughness:.3}), mDark = M(0x2a2d33), mBat = M(0x24418a, {metalness:.3, roughness:.35});
+const mNi = M(0xc8ccd2, {metalness:.85, roughness:.25}), mGold = M(0xe1b84a, {metalness:.9, roughness:.25}), mSteel = M(0x8d939b, {metalness:.6, roughness:.35}), mFrame = M(0x9aa3ad, {metalness:.4});
+let root = new THREE.Group(); scene.add(root);
+let head, rodEnd, rod, pinBolt, P3;
+// x = 벨트 진행 방향, y = 위, z = 벨트 가로 방향 (도면의 가로축)
+const B = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
+const Cy = (r, h, m, x, y, z, seg=28) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); o.position.set(x, y, z); return o; };
+function build3D(P){
+  P3 = P;
+  scene.remove(root); root = new THREE.Group(); scene.add(root);
+  root.add(B(700, 6, 400, M(0xcfd5dd, {roughness:.95}), 0, -P.BH - 3, -40));
+  root.add(B(400, P.BH - 2, P.FRAME_Z * 2, mFrame, 0, -P.BH / 2 - 1, 0));
+  root.add(B(400, 2, P.BW, mDark, 0, -1, 0));
+  for (const s of [-1, 1]){
+    root.add(B(220, P.RAIL_Y1 - P.RAIL_Y0, P.RAIL_T, mFx, 0, (P.RAIL_Y0 + P.RAIL_Y1) / 2, s * P.RAIL_Z));
+    const pts = []; for (let i = 0; i <= 20; i++){ const t = i / 20; pts.push(new THREE.Vector3(-15 + 30 * t, 14.5, s * (P.RAIL_Z - P.RAIL_T / 2 - 1.3 * Math.sin(Math.PI * t)))); }
+    root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .9, 6), mNi));
+  }
+  // 퍽 + 건전지
+  root.add(B(P.PUCK, P.PUCK_H, P.PUCK, mFx, 0, P.PUCK_H / 2, 0));
+  for (const s of [-1, 1]) root.add(B(10, P.PAD_Y1 - P.PAD_Y0, .5, mNi, 0, (P.PAD_Y0 + P.PAD_Y1) / 2, s * (P.PUCK / 2 + .25)));
+  root.add(Cy(P.BAT_D / 2, P.BAT_L, mBat, 0, P.HOLE_BOT + P.BAT_L / 2, 0, 36));
+  root.add(Cy(4, .5, mNi, 0, P.BAT_TOP + .25, 0));
+  // 기둥, 위팔, 소켓, 바닥판, 홈 막대
+  root.add(B(P.PIPE, P.COL_LEN, P.PIPE, mAl, 0, -P.BH + 5 + P.COL_LEN / 2, P.COL_ZC));
+  root.add(B(P.PIPE, P.PIPE, P.ARM_LEN, mAl, 0, (P.ARM_Y0 + P.ARM_Y1) / 2, (P.COL_Z0 + P.ARM_Z1) / 2));
+  root.add(B(P.PIPE + 8, P.PIPE + 16, P.PIPE + 8, mFx, 0, P.ARM_Y0 + P.PIPE / 2 - 4, P.COL_ZC));
+  root.add(B(P.BASE_W, 5, P.BASE_D, mFx, 0, -P.BH + 2.5, P.COL_ZC - 10));
+  for (const s of [-1, 1]) root.add(B(3, 70, 5, mFx, s * (P.GROOVE / 2 + 1.5), P.HEAD_DOWN + 30, P.COL_Z1 + 2.5));
+  // 실린더 + 받침판
+  root.add(B(P.E_W, P.E_Y1 - P.E_Y0, P.E_T, mFx, 0, (P.E_Y0 + P.E_Y1) / 2, P.E_Z));
+  root.add(B(P.ACT_W, P.HOUSING, P.ACT_D, mAl, 0, P.HOUSING_BOT + P.HOUSING / 2, 0));
+  root.add(B(7.8, 8, 14, mDark, 0, P.REAR, 0));
+  root.add(B(P.TUBE_W, 16, 12, mAl, 0, P.HOUSING_BOT - 8, 0));
+  const ub = B(22, 12, 1.2, mSteel, 0, P.HOUSING_BOT + 14, P.ACT_D / 2 + .6); root.add(ub);
+  rod = Cy(3, 1, mSteel, 0, 0, 0, 16); root.add(rod);
+  rodEnd = B(9, 9.3, 7.8, mDark, 0, 0, 0); root.add(rodEnd);
+  pinBolt = Cy(2, 20, mSteel, 0, 0, 0, 12); pinBolt.rotation.x = Math.PI / 2; root.add(pinBolt);
+  // 헤드
+  head = new THREE.Group(); root.add(head);
+  head.add(B(20, P.HOLDER_T, 20, M(0x3e5f8a), 0, P.HOLDER_T / 2, 0));
+  head.add(B(20, P.BODY_H, 20, mFx, 0, P.HOLDER_T + P.BODY_H / 2, 0));
+  for (const s of [-1, 1]) head.add(B(14, P.EAR_H, P.EAR_T, mFx, 0, P.HOLDER_T + P.BODY_H + P.EAR_H / 2, s * (P.EAR_GAP / 2 + P.EAR_T / 2)));
+  head.add(B(5, 15, P.TAB_LEN, mFx, 0, P.HOLDER_T + 17.5, -(P.BODY_W / 2 + P.TAB_LEN / 2)));
+  for (const s of [-1, 1]) for (const dy of [12, 24]){ const w = Cy(3, 40, mSteel, s * 12.5, P.HOLDER_T + dy, 0, 12); w.rotation.x = Math.PI / 2; head.add(w); }
+  for (const s of [-1, 1]) head.add(Cy(.9, P.PIN_TIP, mGold, 0, -P.PIN_TIP / 2, s * P.PIN_GAP / 2, 12));
+  // 전선 (기둥 속으로 들어가는 모습만 단순히)
+  const wp = [new THREE.Vector3(0, P.HEAD_DOWN + 33, 0), new THREE.Vector3(0, P.HEAD_DOWN + 50, -14), new THREE.Vector3(0, P.ARM_Y0 - 4, -20), new THREE.Vector3(0, P.ARM_Y0 + 4, P.ARM_Z1 - 2)];
+  root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wp), 40, .7, 8), M(0xd32f2f)));
+}
+let ext = 0, target = 1, auto = true, tAuto = 0;
+function pose(dt){
+  if (auto){ tAuto += dt; if (tAuto > 2.6){ tAuto = 0; target = target ? 0 : 1; } }
+  ext += Math.sign(target - ext) * Math.min(Math.abs(target - ext), dt);
+  const P = P3, pinY = P.PIN_UP - ext * P.STROKE;
+  const hang = pinY - P.PIN_HANG;
+  head.position.y = Math.max(hang, P.HEAD_DOWN);
+  rodEnd.position.set(0, pinY, 0); pinBolt.position.set(0, pinY, 0);
+  const top = P.HOUSING_BOT - 16, bot = pinY + 4.6; rod.scale.y = Math.max(top - bot, .1); rod.position.set(0, (top + bot) / 2, 0);
+}
+function setView(off){ const t = new THREE.Vector3(0, P3.HEAD_DOWN, P3.COL_ZC / 2); camera.position.copy(t.clone().add(off)); controls.target.copy(t); controls.update(); }
+$('v-iso').onclick = () => setView(new THREE.Vector3(280, 160, 260));
+$('v-front').onclick = () => setView(new THREE.Vector3(420, 60, 0));
+$('v-side').onclick = () => setView(new THREE.Vector3(0, 60, 460));
+$('b-play').onclick = () => { auto = !auto; $('b-play').classList.toggle('on', auto); };
+$('b-down').onclick = () => { auto = false; $('b-play').classList.remove('on'); target = 1; };
+$('b-up').onclick = () => { auto = false; $('b-play').classList.remove('on'); target = 0; };
+function resize(){ const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize);
+
+function refresh(){ const P = calc(); drawFront(P); drawHead(P); drawPuck(P); table(P); build3D(P); }
+['i-bw', 'i-bh', 'i-fw', 'i-pipe'].forEach(id => $(id).addEventListener('input', refresh));
+refresh(); resize(); setView(new THREE.Vector3(280, 160, 260));
+let last = performance.now();
+(function loop(now){ const dt = Math.min(.05, ((now || last) - last) / 1000); last = now || last; pose(dt); controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+})();
+</script>
+</body>
+</html>
