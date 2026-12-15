@@ -43,7 +43,7 @@
 | `yolo_bridge/top_best.pt` | PC | 상단 모델 — minus_up(정상 방향) / plus_up(거꾸로) |
 | `yolo_bridge/best.pt` | PC | 측면 모델 — object / scratch / damage / corrosion |
 
-> 정식 라인의 YOLO는 시현님 `yolo_vision.py`. 메가 입장에서는 **판정을 `yok`/`yng`/`yre` 로 시리얼로 받기만 하면 됨** → 누가 보내든 상관없음.
+> 정식 라인의 YOLO는 서버 담당 팀원의 `yolo_vision.py`. 메가 입장에서는 **판정을 `yok`/`yng`/`yre` 로 시리얼로 받기만 하면 됨** → 누가 보내든 상관없음.
 
 ---
 
@@ -147,4 +147,4 @@ py yolo_bridge.py --def-conf 0.45 --def-frames 2 --top-cam 0 --side-l 3 --side-r
 - 컨베이어 모터 오래 돌리면 많이 뜨거워짐 → 소리만 나고 안 돌면 식히기 (TB6600 전류 설정 확인)
 - 컨베이어 전원은 따로 12V 어댑터 → 릴레이(COM → NO) → TB6600
 - 측면 카메라 USB가 가끔 끊김 → 전원 있는 USB 허브 권장
-- 서버 연동은 시현님 `mega_bridge_v3.py`(팀 저장소 `server/`)가 함
+- 서버 연동은 서버 담당 팀원의 `mega_bridge_v3.py`(팀 저장소 `server/`)가 함
