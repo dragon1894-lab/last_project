@@ -4,8 +4,8 @@
 
 | 폴더 | 내용 |
 |------|------|
-| [`planning_2026-11/`](planning_2026-11/) | 11월 초 하드웨어 보고서 · 제작 가이드 · 작업 정리 (부하 3.3 Ω, 팔레트 10칸, A/B 등급 기준) |
-| [`early_designs/`](early_designs/) | 중간에 바뀐 설계 |
+| [`planning_2026-11/`](planning_2026-11) | 11월 초 하드웨어 보고서 · 제작 가이드 · 작업 정리 (부하 3.3 Ω, 팔레트 10칸, A/B 등급 기준) |
+| [`early_designs/`](early_designs) | 중간에 바뀐 설계 |
 
 ### early_designs
 

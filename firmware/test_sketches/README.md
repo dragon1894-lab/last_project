@@ -10,6 +10,5 @@
 | `gate_servo/` | 재분류 게이트 서보(D7)만 각도 조절 |
 | `belt_light_test/` | 컨베이어(TB6600) + LED 조명만, 속도·밝기 조절 |
 | `servo_center90/` | 로봇팔 2 서보 4개 + 전자석 + 도착 적외선 센서 단독 시험 (통합 전) |
-| `arm2_conveyor_v8_hagyun/` | `arm2_conveyor_v8` 통합 스케치에 실측 핀 · 값을 넣은 시험본 (v2.16 통합 전) |
 
 모두 시리얼 115200 bps입니다.

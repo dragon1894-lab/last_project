@@ -8,4 +8,4 @@
 
 핀 번호는 [저장소 README의 핀 배치](../../README.md#핀-배치)와 [firmware/README.md](../../firmware/README.md)에 있습니다.
 
-> 초기 시험대에서 쓴 브레드보드 배선도(3.3 Ω 부하)는 [`../../archive/early_designs/circuit`](../../archive/early_designs/circuit/)에 있습니다.
+> 초기 시험대에서 쓴 브레드보드 배선도(3.3 Ω 부하)는 [`../../archive/early_designs/circuit`](../../archive/early_designs/circuit)에 있습니다.

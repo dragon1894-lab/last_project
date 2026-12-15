@@ -18,4 +18,4 @@ OpenSCAD(무료) 파일과 브라우저에서 바로 돌려 볼 수 있는 3D �
 2. `.scad` 열기 → **F6**(렌더링) → **File → Export → STL**
 3. 슬라이서(Cura, PrusaSlicer 등)에 넣어 출력 (PLA, 노즐 0.4 mm, 층 0.2 mm)
 
-> 처음에 만든 원형 · 사각 퍽, 포고핀 · 캠식 측정 헤드, 2×5 팔레트 트레이, AGV 포크 시안은 [`../../archive/early_designs/3d`](../../archive/early_designs/3d/)에 있습니다.
+> 처음에 만든 원형 · 사각 퍽, 포고핀 · 캠식 측정 헤드, 2×5 팔레트 트레이, AGV 포크 시안은 [`../../archive/early_designs/3d`](../../archive/early_designs/3d)에 있습니다.

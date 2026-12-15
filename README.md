@@ -184,7 +184,7 @@ last_project/
 ├── hardware/
 │   ├── 3d/                              # 퍽 · 측정 헤드 · 가이드레일 · 전자석 브래킷 (OpenSCAD)
 │   ├── circuit/                         # 측정·분류 스테이션 회로 (Fritzing), 배선도
-│   └── simulation/                      # 라인 흐름 3D, Wokwi · Falstad 회로 시뮬레이션
+│   └── simulation/                      # Wokwi · Falstad 회로 시뮬레이션
 │
 ├── tools/
 │   └── yolo_test_bridge/                # 서버 없이 라인을 돌려 보는 YOLO 시험 연결 프로그램 (Python)
